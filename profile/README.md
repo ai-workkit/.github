@@ -1,4 +1,4 @@
-# bot-loop
+# ai-workkit
 
 AI에게 실제 업무를 맡길 때 필요한 도구 모음
 
@@ -27,12 +27,12 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 - 봇의 실행, 승인, 기록, 배포는 공용 저장소 다섯이 처리
 
 <!-- archdeck:figure -->
-<a href="README-diagrams/overview.svg#gh-light-mode-only"><img alt="bot-loop 전체 구조" src="README-diagrams/overview.svg"></a><a href="README-diagrams/overview.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-loop 전체 구조" src="README-diagrams/overview.dark.svg"></a>
+<a href="README-diagrams/overview.svg#gh-light-mode-only"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.svg"></a><a href="README-diagrams/overview.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.dark.svg"></a>
 
 <details><summary>dg</summary>
 
 ```dg
-fig overview "bot-loop 전체 구조" box=row
+fig overview "ai-workkit 전체 구조" box=row
 cols ask do check act keep
 rows r1 r2 r3 r4 r5
 node person   "사람" "일을 맡기고 승인" col=ask row=r2 icon=person
@@ -87,7 +87,7 @@ legend line rule "참고"
 
 ### jangseung
 
-[저장소](https://github.com/bot-loop/jangseung) · 여러 AI 코딩 에이전트의 작업을 한 터미널에서 맡기고 검증하는 작업대
+[저장소](https://github.com/ai-workkit/jangseung) · 여러 AI 코딩 에이전트의 작업을 한 터미널에서 맡기고 검증하는 작업대
 
 - **불편했던 일**
   - 에이전트가 틀린 코드를 두고도 완료라고 보고함
@@ -137,7 +137,7 @@ legend line dlq "실패"
 
 ### kkaebi
 
-[저장소](https://github.com/bot-loop/kkaebi) · 한글과 AI 코딩 CLI에 맞춘 Rust 터미널. macOS 중심이고 리눅스와 윈도우용도 있음
+[저장소](https://github.com/ai-workkit/kkaebi) · 한글과 AI 코딩 CLI에 맞춘 Rust 터미널. macOS 중심이고 리눅스와 윈도우용도 있음
 
 - **불편했던 일**
   - macOS 한글 입력기로 조합하던 중에 스페이스나 Enter가 사라짐
@@ -181,7 +181,7 @@ legend line data "글자"
 
 ### software-factory
 
-[저장소](https://github.com/bot-loop/software-factory) · 일감을 코딩 에이전트에게 맡기고 검증을 통과한 결과만 PR로 올리는 도구
+[저장소](https://github.com/ai-workkit/software-factory) · 일감을 코딩 에이전트에게 맡기고 검증을 통과한 결과만 PR로 올리는 도구
 
 - **불편했던 일**
   - 에이전트에게 작은 일을 하나 맡길 때마다 지시, 테스트 실행, 재시도, PR 작성을 사람이 이어 줘야 함
@@ -232,7 +232,7 @@ legend line rule "참고"
 
 ### ontology
 
-[저장소](https://github.com/bot-loop/ontology) · 일감, 실행, PR, 배포, 사람을 서로 이어 놓고 조회하는 도구
+[저장소](https://github.com/ai-workkit/ontology) · 일감, 실행, PR, 배포, 사람을 서로 이어 놓고 조회하는 도구
 
 - **불편했던 일**
   - 「이 배포에 어떤 PR이 들어갔고 누가 승인했나」에 답하려면 GitHub, 배포 도구, 메신저를 차례로 뒤져야 함
@@ -282,7 +282,7 @@ legend line sync "질문"
 
 ### llm-wiki
 
-[저장소](https://github.com/bot-loop/llm-wiki) · 에이전트가 배운 것을 쌓고 사람이 고른 규칙만 다음 작업에 넣는 위키
+[저장소](https://github.com/ai-workkit/llm-wiki) · 에이전트가 배운 것을 쌓고 사람이 고른 규칙만 다음 작업에 넣는 위키
 
 - **불편했던 일**
   - 새 대화를 열 때마다 AI에게 같은 설명을 되풀이함
@@ -332,7 +332,7 @@ legend line ctrl "승인"
 
 ### review-bot
 
-[저장소](https://github.com/bot-loop/review-bot) · 여러 저장소가 함께 쓰는 PR 리뷰 봇
+[저장소](https://github.com/ai-workkit/review-bot) · 여러 저장소가 함께 쓰는 PR 리뷰 봇
 
 - **불편했던 일**
   - AI 리뷰는 틀린 지적과 같은 말의 반복이 섞여 사람이 다시 걸러야 함
@@ -380,7 +380,7 @@ legend line met "결과"
 
 ### deploy-check
 
-[저장소](https://github.com/bot-loop/deploy-check) · 배포 직후 기존 기능이 새 버전에서도 되는지 확인하는 봇
+[저장소](https://github.com/ai-workkit/deploy-check) · 배포 직후 기존 기능이 새 버전에서도 되는지 확인하는 봇
 
 - **불편했던 일**
   - 배포할 때마다 주요 기능을 손으로 눌러 봐야 함
@@ -430,7 +430,7 @@ legend line rule "참고"
 
 ### ui-qa
 
-[저장소](https://github.com/bot-loop/ui-qa) · 고객 화면을 브라우저로 직접 조작해 확인하는 봇
+[저장소](https://github.com/ai-workkit/ui-qa) · 고객 화면을 브라우저로 직접 조작해 확인하는 봇
 
 - **불편했던 일**
   - 화면 테스트를 사람이 반복하고 증거 화면도 따로 모아야 함
@@ -481,7 +481,7 @@ legend line dlq "실패"
 
 ### ops-board
 
-[저장소](https://github.com/bot-loop/ops-board) · 관측 데이터에서 고칠 곳과 막을 공격을 찾아 제안하는 봇
+[저장소](https://github.com/ai-workkit/ops-board) · 관측 데이터에서 고칠 곳과 막을 공격을 찾아 제안하는 봇
 
 - **불편했던 일**
   - 항상 느린 API는 경보가 울리지 않아 아무도 고치지 않음
@@ -529,7 +529,7 @@ legend line evt "제안"
 
 ### work-bot
 
-[저장소](https://github.com/bot-loop/work-bot) · 메신저의 업무 질문에 근거를 붙여 답하는 봇
+[저장소](https://github.com/ai-workkit/work-bot) · 메신저의 업무 질문에 근거를 붙여 답하는 봇
 
 - **불편했던 일**
   - 같은 질문이 반복되고 담당자는 하던 일을 멈추고 답함
@@ -581,7 +581,7 @@ legend line met "결과"
 
 ### bot-runtime
 
-[저장소](https://github.com/bot-loop/bot-runtime) · 봇을 정의 파일 하나로 올려 함께 돌리는 실행 환경
+[저장소](https://github.com/ai-workkit/bot-runtime) · 봇을 정의 파일 하나로 올려 함께 돌리는 실행 환경
 
 - **불편했던 일**
   - 봇을 만들 때마다 서버, 이벤트 수신, 중복 처리, 재시도를 다시 만들어야 함
@@ -632,7 +632,7 @@ legend line rule "참고"
 
 ### bot-approval
 
-[저장소](https://github.com/bot-loop/bot-approval) · 봇이 제안한 일을 사람이 승인했는지 확인하고 서명하는 관문
+[저장소](https://github.com/ai-workkit/bot-approval) · 봇이 제안한 일을 사람이 승인했는지 확인하고 서명하는 관문
 
 - **불편했던 일**
   - 봇에 권한을 주면 사고가 걱정되고 권한을 빼면 사람이 모든 일을 직접 해야 함
@@ -681,7 +681,7 @@ legend line rule "확인"
 
 ### bot-guard
 
-[저장소](https://github.com/bot-loop/bot-guard) · 승인된 일만 실행하는 Rust 실행기. 변경 토큰을 가진 유일한 저장소
+[저장소](https://github.com/ai-workkit/bot-guard) · 승인된 일만 실행하는 Rust 실행기. 변경 토큰을 가진 유일한 저장소
 
 - **불편했던 일**
   - 봇마다 변경 토큰을 나눠 주면 하나만 뚫려도 피해가 커짐
@@ -728,7 +728,7 @@ legend line met "기록"
 
 ### bot-record
 
-[저장소](https://github.com/bot-loop/bot-record) · 모든 봇의 실행을 같은 형식으로 남기고 다시 채점하는 기록 저장소
+[저장소](https://github.com/ai-workkit/bot-record) · 모든 봇의 실행을 같은 형식으로 남기고 다시 채점하는 기록 저장소
 
 - **불편했던 일**
   - 봇이 쓸모 있는지를 느낌으로 판단하게 됨
@@ -778,7 +778,7 @@ legend line met "기록"
 
 ### bot-deploy
 
-[저장소](https://github.com/bot-loop/bot-deploy) · 봇 플랫폼을 쿠버네티스, 일반 서버, 개인 맥에 올리는 배포 저장소
+[저장소](https://github.com/ai-workkit/bot-deploy) · 봇 플랫폼을 쿠버네티스, 일반 서버, 개인 맥에 올리는 배포 저장소
 
 - **불편했던 일**
   - 환경마다 설치 방법이 다르면 개인 맥에서 되던 봇이 서버에서 멈춤
@@ -828,4 +828,4 @@ legend line rule "참고"
 
 ---
 
-설치용 저장소: [homebrew-jangseung](https://github.com/bot-loop/homebrew-jangseung), [homebrew-tap](https://github.com/bot-loop/homebrew-tap)(kkaebi), [scoop-bucket](https://github.com/bot-loop/scoop-bucket)(kkaebi). 그림 도구: [archdeck](https://github.com/dj258255/archdeck)
+설치용 저장소: [homebrew-jangseung](https://github.com/ai-workkit/homebrew-jangseung), [homebrew-tap](https://github.com/ai-workkit/homebrew-tap)(kkaebi), [scoop-bucket](https://github.com/ai-workkit/scoop-bucket)(kkaebi). 그림 도구: [archdeck](https://github.com/dj258255/archdeck)
