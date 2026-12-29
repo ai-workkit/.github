@@ -1,10 +1,30 @@
 # bot-loop
 
-AI에게 실제 업무를 맡길 때 필요한 도구를 만듭니다. AI가 한 일은 「다 했습니다」라는 말 대신 실제 결과로 확인하고, 되돌리기 어려운 일은 사람이 승인한 것만 실행합니다.
+AI에게 실제 업무를 맡길 때 필요한 도구 모음
+
+- 반복되는 확인, 조사, 정리는 AI와 규칙 코드가 처리
+- AI가 한 일은 테스트와 서버 기록 같은 실제 결과로 확인
+- 되돌리기 어려운 일은 사람이 승인한 뒤 실행
+
+## 어떤 불편을 줄이는지
+
+| 지금 불편한 일 | 맡는 저장소 | 사람에게 남는 일 |
+|---|---|---|
+| AI가 끝났다고 한 코드를 다시 확인 | [jangseung](#jangseung) | 통과한 변경 검토 |
+| 이슈마다 지시, 테스트, PR 작성을 이어 주기 | [software-factory](#software-factory) | 일감 쓰기와 PR 병합 |
+| AI 리뷰에서 틀린 지적 걸러 내기 | [review-bot](#review-bot) | 근거가 확인된 지적 판단 |
+| 배포할 때마다 주요 기능 눌러 보기 | [deploy-check](#deploy-check) | 달라진 응답 확인과 승격 결정 |
+| 화면 테스트 반복과 증거 모으기 | [ui-qa](#ui-qa) | 테스트 초안 승인 |
+| 느린 API와 쓸모없는 알림 찾기 | [ops-board](#ops-board) | 고칠 후보 고르기 |
+| 메신저에서 같은 질문에 답하기 | [work-bot](#work-bot) | 봇이 못 찾은 질문에 답하기 |
+| 새 대화마다 AI에게 같은 설명 하기 | [llm-wiki](#llm-wiki) | 다음에 쓸 규칙 고르기 |
+| 배포, PR, 승인 기록을 여러 곳에서 찾기 | [ontology](#ontology) | 조회 결과로 판단 |
 
 ## 전체 구조
 
-사람이 일을 맡기는 길은 둘입니다. 개발 일은 장승과 software-factory가 맡고, 리뷰·배포 확인·문의 같은 반복 업무는 봇이 맡습니다. 한 일은 모두 기록으로 남기고, 사람이 고른 규칙만 다음 일에 다시 씁니다.
+- 개발 일은 jangseung과 software-factory가 담당
+- 리뷰, 배포 확인, 문의 같은 반복 업무는 봇 다섯이 담당
+- 봇의 실행, 승인, 기록, 배포는 공용 저장소 다섯이 처리
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/overview.svg#gh-light-mode-only"><img alt="bot-loop 전체 구조" src="README-diagrams/overview.svg"></a><a href="README-diagrams/overview.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-loop 전체 구조" src="README-diagrams/overview.dark.svg"></a>
@@ -61,17 +81,27 @@ legend line rule "참고"
 | 업무 봇 | [review-bot](#review-bot), [deploy-check](#deploy-check), [ui-qa](#ui-qa), [ops-board](#ops-board), [work-bot](#work-bot) | 개발 중. 상시 운영 전 |
 | 봇 공용 기반 | [bot-runtime](#bot-runtime), [bot-approval](#bot-approval), [bot-guard](#bot-guard), [bot-record](#bot-record), [bot-deploy](#bot-deploy) | 개발 중. 상시 운영 전 |
 
+시간이나 비용을 얼마나 줄였는지는 아직 재지 않음. 업무 봇과 공용 기반의 「달라지는 점」은 운영을 시작했을 때의 목표임.
+
 ## 직접 쓰는 도구
 
 ### jangseung
 
-[저장소](https://github.com/bot-loop/jangseung) · 여러 AI 코딩 에이전트를 한 터미널에서 돌리고, 검증을 통과한 변경만 남깁니다.
+[저장소](https://github.com/bot-loop/jangseung) · 여러 AI 코딩 에이전트의 작업을 한 터미널에서 맡기고 검증하는 작업대
 
-- 세션마다 따로 떼어 낸 Git 작업 폴더와 Docker 샌드박스를 줍니다.
-- 에이전트가 끝났다고 하면 서비스를 다시 띄우고 API 계약, 화면, 테스트를 직접 확인합니다.
-- 통과한 변경은 체크포인트로 남기고, 실패한 변경은 되돌립니다.
-- 작업대에서 답을 기다리는 세션, 실패, 토큰과 구독 사용량을 함께 봅니다.
-- **아직:** Claude Code를 지원하고, 다른 CLI는 실험 단계입니다.
+- **불편했던 일**
+  - 에이전트가 틀린 코드를 두고도 완료라고 보고함
+  - 터미널 창이 늘면 어느 AI가 답을 기다리는지 하나씩 열어 봐야 함
+  - 여러 AI가 같은 폴더를 고치면 변경이 섞임
+- **쓰는 곳:** AI에게 기능 추가나 버그 수정을 맡길 때. 여러 프로젝트를 동시에 진행할 때
+- **자동으로 하는 일**
+  - 세션마다 Git 작업 폴더와 Docker 샌드박스를 따로 만듦
+  - 작업이 끝나면 서비스를 다시 띄우고 API 계약, 화면, 테스트를 확인
+  - 통과한 변경은 체크포인트로 저장하고 실패한 이유는 에이전트에게 돌려보냄
+- **달라지는 점**
+  - 사람은 답을 기다리는 세션과 검증에 실패한 세션부터 보면 됨
+  - 통과한 시점으로 언제든 되돌릴 수 있음
+- **남은 일:** Claude Code를 지원함. 다른 CLI는 실험 단계
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/jangseung.svg#gh-light-mode-only"><img alt="jangseung 내부" src="README-diagrams/jangseung.svg"></a><a href="README-diagrams/jangseung.dark.svg#gh-dark-mode-only" style="display:none"><img alt="jangseung 내부" src="README-diagrams/jangseung.dark.svg"></a>
@@ -107,12 +137,19 @@ legend line dlq "실패"
 
 ### kkaebi
 
-[저장소](https://github.com/bot-loop/kkaebi) · Rust로 만든 터미널입니다. macOS가 중심이고 리눅스와 윈도우용도 있습니다.
+[저장소](https://github.com/bot-loop/kkaebi) · 한글과 AI 코딩 CLI에 맞춘 Rust 터미널. macOS 중심이고 리눅스와 윈도우용도 있음
 
-- 한글을 조합하다가 글자가 사라지거나 옆 글자를 덮는 문제를 막습니다.
-- AI 코딩 CLI가 보내는 「일하는 중, 기다림, 끝남」을 탭에 표시하고 알립니다.
-- `btctl`로 탭을 열고 글을 넣고 화면을 읽는 일을 스크립트로 합니다.
-- 붙여넣는 글에 숨은 제어 문자를 막고, 클립보드를 읽으려 하면 먼저 묻습니다.
+- **불편했던 일**
+  - macOS 한글 입력기로 조합하던 중에 스페이스나 Enter가 사라짐
+  - AI CLI가 일을 끝냈는지 보려고 탭을 계속 오가야 함
+- **쓰는 곳:** 터미널에서 한글로 AI에게 요청할 때. 장승의 작업대를 띄울 때
+- **자동으로 하는 일**
+  - AI CLI가 보내는 「일하는 중, 기다림, 끝남」을 탭에 표시하고 안 보던 탭이면 알림
+  - `btctl`로 탭 열기, 글 넣기, 화면 읽기를 스크립트로 처리
+- **달라지는 점**
+  - 긴 작업을 맡기고 다른 일을 하다가 알림이 오면 돌아옴
+  - 매일 여는 탭과 칸의 배치를 파일 하나로 불러옴
+- **남은 일:** 1.0 정식 버전 준비
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/kkaebi.svg#gh-light-mode-only"><img alt="kkaebi 내부" src="README-diagrams/kkaebi.svg"></a><a href="README-diagrams/kkaebi.dark.svg#gh-dark-mode-only" style="display:none"><img alt="kkaebi 내부" src="README-diagrams/kkaebi.dark.svg"></a>
@@ -144,13 +181,21 @@ legend line data "글자"
 
 ### software-factory
 
-[저장소](https://github.com/bot-loop/software-factory) · 일감을 받아 코딩 에이전트에게 맡기고, 검증을 통과한 것만 PR로 올립니다.
+[저장소](https://github.com/bot-loop/software-factory) · 일감을 코딩 에이전트에게 맡기고 검증을 통과한 결과만 PR로 올리는 도구
 
-- 검증 명령은 대상 저장소가 `.factory.yaml`에 정합니다. 에이전트의 말이 아니라 종료 코드로 판정합니다.
-- 에이전트가 판정 기준이나 CI 설정을 바꾸면 멈춥니다.
-- Docker 방식에서는 push 권한이 있는 토큰을 에이전트에게 주지 않습니다.
-- 모든 시도를 저널에 남기고, 병합은 사람이 합니다.
-- **아직:** Go로 만든 것을 Rust로 옮기는 중입니다.
+- **불편했던 일**
+  - 에이전트에게 작은 일을 하나 맡길 때마다 지시, 테스트 실행, 재시도, PR 작성을 사람이 이어 줘야 함
+  - 규칙 파일에 적은 부탁은 에이전트가 어길 수 있음
+- **쓰는 곳:** 할 일이 이슈로 정리돼 있고 테스트 명령이 있는 저장소
+- **자동으로 하는 일**
+  - 이슈를 읽고 빠진 내용을 확인한 뒤 격리된 컨테이너에서 구현
+  - 저장소가 정한 검증 명령을 직접 실행하고 종료 코드로 판정
+  - 판정 기준이나 CI 설정을 건드린 변경은 중단
+  - 시도한 기록을 모두 저널에 저장
+- **달라지는 점**
+  - 사람의 일이 일감 쓰기와 PR 검토로 줄어듦
+  - 실패한 시도도 이유가 남아 다음 지시를 고칠 근거가 됨
+- **남은 일:** Go 코드를 Rust로 옮기는 중
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/factory.svg#gh-light-mode-only"><img alt="software-factory 내부" src="README-diagrams/factory.svg"></a><a href="README-diagrams/factory.dark.svg#gh-dark-mode-only" style="display:none"><img alt="software-factory 내부" src="README-diagrams/factory.dark.svg"></a>
@@ -187,12 +232,20 @@ legend line rule "참고"
 
 ### ontology
 
-[저장소](https://github.com/bot-loop/ontology) · 일감, 실행, PR, 배포, 사람을 객체와 관계로 이어 무슨 일이 있었는지 찾습니다.
+[저장소](https://github.com/bot-loop/ontology) · 일감, 실행, PR, 배포, 사람을 서로 이어 놓고 조회하는 도구
 
-- 객체 21종과 관계, 할 수 있는 동작을 YAML로 정의합니다.
-- software-factory의 저널을 읽어 「올렸지만 병합되지 않은 실행」 같은 질문에 답합니다.
-- 이슈 생성, 배포 승격, IP 차단처럼 허용된 동작의 이름과 조건을 한곳에 둡니다. 승인과 실행 저장소가 이 정의를 씁니다.
-- **아직:** 동작은 제안까지만 합니다. 실행은 사람의 승인을 거쳐 bot-guard가 합니다.
+- **불편했던 일**
+  - 「이 배포에 어떤 PR이 들어갔고 누가 승인했나」에 답하려면 GitHub, 배포 도구, 메신저를 차례로 뒤져야 함
+  - 저장소마다 같은 대상을 다른 이름으로 부름
+- **쓰는 곳:** 멈춘 일감 찾기, 장애와 관련된 배포와 PR 추적, 봇이 답의 근거를 찾을 때
+- **자동으로 하는 일**
+  - GitHub와 봇 기록에서 같은 대상을 찾아 하나로 묶음
+  - 객체 24종과 그 관계를 YAML 정의대로 검사
+  - 봇이 할 수 있는 동작의 이름과 승인 조건을 한곳에서 관리
+- **달라지는 점**
+  - 흩어진 기록을 명령 한 번으로 조회
+  - 새 동작을 더할 때 승인과 실행 저장소가 같은 정의를 씀
+- **남은 일:** 동작은 제안까지 담당. 실행은 승인을 거쳐 bot-guard가 맡음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/ontology.svg#gh-light-mode-only"><img alt="ontology 내부" src="README-diagrams/ontology.svg"></a><a href="README-diagrams/ontology.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ontology 내부" src="README-diagrams/ontology.dark.svg"></a>
@@ -229,12 +282,20 @@ legend line sync "질문"
 
 ### llm-wiki
 
-[저장소](https://github.com/bot-loop/llm-wiki) · 에이전트가 배운 것을 쓰고, 다음 작업에 쓸 규칙은 사람이 고릅니다.
+[저장소](https://github.com/bot-loop/llm-wiki) · 에이전트가 배운 것을 쌓고 사람이 고른 규칙만 다음 작업에 넣는 위키
 
-- 원본, 관찰, 규범의 세 층으로 나눕니다. 원본은 고치지 않습니다.
-- 검사기가 근거 없는 글, 끊어진 링크, 원본이 바뀐 글을 찾습니다.
-- 벡터 DB 없이 Markdown 파일과 검색 도구만 씁니다.
-- **아직:** 실제 운영에서 나온 규범은 없습니다.
+- **불편했던 일**
+  - 새 대화를 열 때마다 AI에게 같은 설명을 되풀이함
+  - AI가 정리한 글은 근거가 사라지거나 오래돼도 티가 나지 않음
+- **쓰는 곳:** software-factory의 작업 지침, work-bot의 업무 문서 검색
+- **자동으로 하는 일**
+  - 원본, 관찰, 규범의 세 층으로 나눠 저장
+  - 근거 없는 글, 끊어진 링크, 재확인 기한이 지난 글을 검사기가 찾음
+  - 실행 기록을 원본으로 들여옴
+- **달라지는 점**
+  - 한 번 겪은 실수를 다음 작업의 지침으로 씀
+  - Markdown 파일과 검색 도구만으로 돌아가 별도 DB 운영이 필요 없음
+- **남은 일:** 실제 운영에서 나온 규범은 아직 0건
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/wiki.svg#gh-light-mode-only"><img alt="llm-wiki 내부" src="README-diagrams/wiki.svg"></a><a href="README-diagrams/wiki.dark.svg#gh-dark-mode-only" style="display:none"><img alt="llm-wiki 내부" src="README-diagrams/wiki.dark.svg"></a>
@@ -267,17 +328,24 @@ legend line ctrl "승인"
 
 ## 업무 봇
 
-다섯 봇 모두 바꿀 권한이 없습니다. 확인한 결과와 제안만 내고, 판정은 모델이 아니라 규칙 코드가 합니다.
+다섯 봇의 권한은 읽기와 제안까지임. 이슈 생성이나 배포 승격은 사람이 승인한 뒤 bot-guard가 실행함.
 
 ### review-bot
 
-[저장소](https://github.com/bot-loop/review-bot) · 여러 저장소가 함께 쓰는 PR 리뷰 봇입니다.
+[저장소](https://github.com/bot-loop/review-bot) · 여러 저장소가 함께 쓰는 PR 리뷰 봇
 
-- 한 모델이 문제를 찾고, 다른 모델이 근거 줄과 반례를 확인합니다.
-- 규칙 코드가 그 주장을 파일 내용과 테스트 기록에 대조합니다.
-- 병합된 뒤 14일, 30일, 90일에 되돌림과 후속 수정을 보고 지적이 맞았는지 다시 채점합니다.
-- 댓글만 달고 병합을 막지 않습니다.
-- **아직:** 실제 모델을 연결하기 전입니다.
+- **불편했던 일**
+  - AI 리뷰는 틀린 지적과 같은 말의 반복이 섞여 사람이 다시 걸러야 함
+  - 지적이 실제로 도움이 됐는지 확인할 기록이 없음
+- **쓰는 곳:** PR을 열었을 때. 리뷰 프롬프트나 모델을 바꾸기 전에 비교할 때
+- **자동으로 하는 일**
+  - 한 모델이 문제를 찾고 다른 모델이 근거 줄과 반례를 확인
+  - 규칙 코드가 파일 내용과 테스트 기록을 대조해 등급을 정함
+  - 병합 14일, 30일, 90일 뒤 되돌림과 후속 수정을 보고 다시 채점
+- **달라지는 점**
+  - 검토자는 근거가 확인된 지적부터 읽음
+  - 프롬프트와 모델 교체를 정답 PR 세트의 결과로 정함
+- **남은 일:** 실제 모델 연결 전
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/review.svg#gh-light-mode-only"><img alt="review-bot 내부" src="README-diagrams/review.svg"></a><a href="README-diagrams/review.dark.svg#gh-dark-mode-only" style="display:none"><img alt="review-bot 내부" src="README-diagrams/review.dark.svg"></a>
@@ -312,12 +380,20 @@ legend line met "결과"
 
 ### deploy-check
 
-[저장소](https://github.com/bot-loop/deploy-check) · 배포 직후 기존 기능이 새 버전에서도 되는지 확인합니다.
+[저장소](https://github.com/bot-loop/deploy-check) · 배포 직후 기존 기능이 새 버전에서도 되는지 확인하는 봇
 
-- 사람이 정한 기대값을 Hurl로 실행합니다. 기대값은 사람만 바꿉니다.
-- 같은 요청을 기존 버전 둘과 새 버전에 보내, 새 버전에서만 달라진 응답을 찾습니다.
-- 병합된 PR로 배포 노트를 만들고, 통과하면 승격을 제안합니다.
-- **아직:** 실제 서비스의 기대값은 없습니다. 데모 서비스로 확인합니다.
+- **불편했던 일**
+  - 배포할 때마다 주요 기능을 손으로 눌러 봐야 함
+  - 배포에 들어간 PR을 모아 공지를 쓰는 일이 반복됨
+- **쓰는 곳:** 새 버전을 올린 직후. 운영으로 승격하기 전
+- **자동으로 하는 일**
+  - 사람이 정한 기대값을 새 버전에 실행
+  - 같은 요청을 기존 버전 둘과 새 버전에 보내 새 버전에서만 달라진 응답을 찾음
+  - 두 버전 사이에 병합된 PR로 배포 노트 작성
+- **달라지는 점**
+  - 사람은 달라진 응답만 보고 승격 여부를 정함
+  - 실패하면 관련 있어 보이는 PR이 함께 나와 원인을 좁히기 쉬움
+- **남은 일:** 데모 서비스로 확인하는 단계. 실제 서비스의 기대값은 없음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/deploycheck.svg#gh-light-mode-only"><img alt="deploy-check 내부" src="README-diagrams/deploycheck.svg"></a><a href="README-diagrams/deploycheck.dark.svg#gh-dark-mode-only" style="display:none"><img alt="deploy-check 내부" src="README-diagrams/deploycheck.dark.svg"></a>
@@ -354,13 +430,21 @@ legend line rule "참고"
 
 ### ui-qa
 
-[저장소](https://github.com/bot-loop/ui-qa) · 화면을 직접 조작해 기능을 확인합니다.
+[저장소](https://github.com/bot-loop/ui-qa) · 고객 화면을 브라우저로 직접 조작해 확인하는 봇
 
-- 기획 문서에서 테스트 초안을 만들고, 사람이 승인한 것만 돌립니다.
-- 화면만 보지 않고 서버 기록과 대조해 통과, 실패, 판정 불가를 정합니다.
-- 화면이 바뀌어 테스트가 깨지면 버튼 찾는 방법만 고치자고 제안합니다. 기대값을 바꾸면 실패로 봅니다.
-- 실패 원인을 제품, 테스트, 환경, 불안정 넷으로 나눕니다.
-- **아직:** 데모 상점으로 확인하는 단계입니다.
+- **불편했던 일**
+  - 화면 테스트를 사람이 반복하고 증거 화면도 따로 모아야 함
+  - 버튼 이름만 바뀌어도 자동 테스트가 깨짐
+  - AI에게 테스트 수리를 맡기면 기대값을 낮춰 통과시킬 수 있음
+- **쓰는 곳:** 화면을 바꾼 뒤의 회귀 확인. 기획 문서에서 테스트를 만들 때
+- **자동으로 하는 일**
+  - 기획 문서로 테스트 초안을 만들고 근거가 없는 내용은 따로 표시
+  - 화면 결과를 서버 기록과 대조해 통과, 실패, 판정 불가로 나눔
+  - 깨진 테스트의 버튼 찾는 방법을 고쳐 제안. 기대값 변경은 실패로 처리
+- **달라지는 점**
+  - 사람은 초안 승인과 실패 확인에 시간을 씀
+  - 영상과 실행 과정이 남아 실패를 다시 재현하는 수고가 줄어듦
+- **남은 일:** 데모 상점으로 확인하는 단계
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/uiqa.svg#gh-light-mode-only"><img alt="ui-qa 내부" src="README-diagrams/uiqa.svg"></a><a href="README-diagrams/uiqa.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ui-qa 내부" src="README-diagrams/uiqa.dark.svg"></a>
@@ -397,13 +481,21 @@ legend line dlq "실패"
 
 ### ops-board
 
-[저장소](https://github.com/bot-loop/ops-board) · 경보는 울리지 않지만 늘 느린 곳과 공격을 찾아 제안합니다.
+[저장소](https://github.com/bot-loop/ops-board) · 관측 데이터에서 고칠 곳과 막을 공격을 찾아 제안하는 봇
 
-- API마다 시간대별 응답 시간을 쌓아 「계속 느린 곳」을 규칙으로 찾습니다.
-- 후보마다 느린 구간, 차례로 부르는 호출, 캐시 손실을 근거로 붙입니다.
-- 사람의 투표를 모아 쓸모없는 알림을 끄자고 제안합니다.
-- 공격으로 보이는 IP 차단은 두 사람이 승인해야 합니다.
-- **아직:** 로컬 데모 환경에서 확인합니다.
+- **불편했던 일**
+  - 항상 느린 API는 경보가 울리지 않아 아무도 고치지 않음
+  - 쓸모없는 알림이 쌓여 중요한 알림이 묻힘
+- **쓰는 곳:** 매주 성능 개선 거리를 고를 때. 알림을 정리할 때. 공격으로 보이는 접근이 늘 때
+- **자동으로 하는 일**
+  - API마다 시간대별 응답 시간을 쌓아 계속 느린 곳을 찾음
+  - 느린 구간, 차례로 부르는 호출, 캐시 손실을 근거로 첨부
+  - 알림 투표를 모아 끌 알림을 제안
+  - 의심스러운 IP의 차단을 제안. 두 사람이 승인해야 실행
+- **달라지는 점**
+  - 대시보드를 뒤지는 일이 후보 목록 검토로 바뀜
+  - 이슈에 근거가 붙어 있어 조사부터 다시 할 필요가 적음
+- **남은 일:** 로컬 데모 환경에서 확인하는 단계
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/opsboard.svg#gh-light-mode-only"><img alt="ops-board 내부" src="README-diagrams/opsboard.svg"></a><a href="README-diagrams/opsboard.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ops-board 내부" src="README-diagrams/opsboard.dark.svg"></a>
@@ -437,13 +529,20 @@ legend line evt "제안"
 
 ### work-bot
 
-[저장소](https://github.com/bot-loop/work-bot) · 메신저에서 받은 업무 질문에 근거를 붙여 답합니다.
+[저장소](https://github.com/bot-loop/work-bot) · 메신저의 업무 질문에 근거를 붙여 답하는 봇
 
-- 규칙으로 먼저 나누고, 모르면 작은 모델이 고르고, 그래도 확신이 낮으면 되묻습니다.
-- 이슈, 위키, 코드를 읽기 전용으로 찾습니다.
-- 답은 「확인한 것, 못 한 것, 근거」로 나눠 적습니다.
-- 사람이 누른 버튼으로 답이 맞았는지 채점합니다.
-- **아직:** 아침 현황판은 계획 단계입니다.
+- **불편했던 일**
+  - 같은 질문이 반복되고 담당자는 하던 일을 멈추고 답함
+  - AI가 모르는 내용도 아는 것처럼 답하면 다시 확인해야 함
+- **쓰는 곳:** 이슈 진행 상황, 문서 위치, 코드 동작을 메신저에서 물을 때
+- **자동으로 하는 일**
+  - 질문을 이슈 조회, 위키 검색, 코드 조사로 나눔. 확신이 낮으면 되물음
+  - 읽기 전용으로 찾아 「확인한 것, 못 한 것, 근거」로 답함
+  - 사람이 누른 버튼으로 답을 채점하고 주간 보고 작성
+- **달라지는 점**
+  - 담당자는 봇이 못 찾은 질문에 집중
+  - 답마다 근거 링크가 있어 바로 확인 가능
+- **남은 일:** 아침 현황판은 계획 단계
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/workbot.svg#gh-light-mode-only"><img alt="work-bot 내부" src="README-diagrams/workbot.svg"></a><a href="README-diagrams/workbot.dark.svg#gh-dark-mode-only" style="display:none"><img alt="work-bot 내부" src="README-diagrams/workbot.dark.svg"></a>
@@ -482,13 +581,20 @@ legend line met "결과"
 
 ### bot-runtime
 
-[저장소](https://github.com/bot-loop/bot-runtime) · 봇마다 서버를 띄우지 않고, 정의 파일 하나로 봇을 올립니다.
+[저장소](https://github.com/bot-loop/bot-runtime) · 봇을 정의 파일 하나로 올려 함께 돌리는 실행 환경
 
-- Slack, GitHub, Jira의 이벤트를 받아 서명을 확인하고 중복을 거릅니다.
-- 봇마다 동시 실행 수, 하루 실행 수, 토큰, 비용의 상한을 지킵니다.
-- 실행이 중간에 끊겨도 Temporal이 이어서 돌립니다.
-- 결과는 원래 스레드나 PR에만 올립니다.
-- **아직:** 봇의 제안을 승인으로 넘기는 연결을 만드는 중입니다.
+- **불편했던 일**
+  - 봇을 만들 때마다 서버, 이벤트 수신, 중복 처리, 재시도를 다시 만들어야 함
+  - 봇이 늘면 토큰과 비용을 누가 얼마나 쓰는지 알기 어려움
+- **쓰는 곳:** Slack, GitHub, Jira의 이벤트로 움직이는 모든 봇
+- **자동으로 하는 일**
+  - 이벤트의 서명과 중복을 확인하고 맡을 봇에 전달
+  - 봇마다 동시 실행 수, 하루 실행 수, 토큰, 비용의 상한 적용
+  - 중간에 끊긴 실행을 Temporal이 이어서 처리
+- **달라지는 점**
+  - 새 봇은 정의와 고유한 판단만 만들면 됨
+  - 비용 상한과 기록 방식을 한곳에서 바꿈
+- **남은 일:** 봇의 제안을 승인으로 넘기는 연결을 만드는 중
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/runtime.svg#gh-light-mode-only"><img alt="bot-runtime 내부" src="README-diagrams/runtime.svg"></a><a href="README-diagrams/runtime.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-runtime 내부" src="README-diagrams/runtime.dark.svg"></a>
@@ -526,12 +632,20 @@ legend line rule "참고"
 
 ### bot-approval
 
-[저장소](https://github.com/bot-loop/bot-approval) · 봇의 제안을 사람이 승인했는지 확인하고 서명합니다.
+[저장소](https://github.com/bot-loop/bot-approval) · 봇이 제안한 일을 사람이 승인했는지 확인하고 서명하는 관문
 
-- 버튼을 누른 순간에 승인 권한을 다시 확인합니다.
-- 제안한 사람은 자기 제안을 승인할 수 없습니다. 위험한 일은 두 사람이 승인합니다.
-- 승인은 정해진 커밋과 기한에만 유효하고 한 번만 쓸 수 있습니다.
-- **아직:** 승인 카드 보내기와 결과 알림을 만드는 중입니다.
+- **불편했던 일**
+  - 봇에 권한을 주면 사고가 걱정되고 권한을 빼면 사람이 모든 일을 직접 해야 함
+  - 메신저의 「승인」 한마디로는 누가 어느 버전을 승인했는지 확인하기 어려움
+- **쓰는 곳:** 이슈 생성, 배포 승격, 알림 끄기, IP 차단처럼 실제로 무언가 바뀌는 일
+- **자동으로 하는 일**
+  - 버튼을 누른 순간 승인 권한을 다시 확인
+  - 자기 제안의 승인을 거절하고 위험한 일은 두 사람의 승인을 받음
+  - 승인을 특정 커밋과 기한에 묶어 한 번만 쓰게 함
+- **달라지는 점**
+  - 사람은 내용을 보고 버튼만 누름
+  - 승인 기록이 서명된 문서로 남아 나중에 확인 가능
+- **남은 일:** 승인 카드 전송과 결과 알림을 만드는 중
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/approval.svg#gh-light-mode-only"><img alt="bot-approval 내부" src="README-diagrams/approval.svg"></a><a href="README-diagrams/approval.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-approval 내부" src="README-diagrams/approval.dark.svg"></a>
@@ -567,12 +681,20 @@ legend line rule "확인"
 
 ### bot-guard
 
-[저장소](https://github.com/bot-loop/bot-guard) · 바꿀 권한이 있는 토큰을 가진 유일한 저장소입니다. Rust로 만들었습니다.
+[저장소](https://github.com/bot-loop/bot-guard) · 승인된 일만 실행하는 Rust 실행기. 변경 토큰을 가진 유일한 저장소
 
-- **실행기:** 서명된 승인만 받아 허용된 동작을 한 번 실행하고, 결과를 다시 읽어 확인합니다.
-- **샌드박스:** 에이전트를 토큰 없이, 정해진 폴더와 네트워크 안에서만 돌립니다.
-- **읽기 프록시:** 에이전트가 읽기 토큰도 직접 갖지 않게 합니다.
-- **아직:** IP 차단은 실제로 적용됐는지 읽는 기능이 없어 켜지 않습니다.
+- **불편했던 일**
+  - 봇마다 변경 토큰을 나눠 주면 하나만 뚫려도 피해가 커짐
+  - 에이전트가 읽은 글에 숨은 지시를 따라 엉뚱한 명령을 실행할 수 있음
+- **쓰는 곳:** 승인된 변경의 실행. 외부 글과 코드를 읽는 에이전트의 격리
+- **자동으로 하는 일**
+  - 서명, 기한, 허용 목록을 확인하고 한 번만 실행
+  - 실행한 결과를 다시 읽어 실제로 바뀌었는지 확인
+  - 에이전트를 토큰 없이 정해진 폴더와 네트워크 안에서 실행
+- **달라지는 점**
+  - 토큰 관리와 보안 검토를 저장소 하나에 모음
+  - 새 봇을 더해도 변경 권한은 늘지 않음
+- **남은 일:** IP 차단은 적용 여부를 다시 읽는 기능이 없어 꺼 둠
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/guard.svg#gh-light-mode-only"><img alt="bot-guard 내부" src="README-diagrams/guard.svg"></a><a href="README-diagrams/guard.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-guard 내부" src="README-diagrams/guard.dark.svg"></a>
@@ -606,12 +728,20 @@ legend line met "기록"
 
 ### bot-record
 
-[저장소](https://github.com/bot-loop/bot-record) · 모든 봇이 같은 형식으로 기록하고, 사람이 내린 결과로 다시 채점합니다.
+[저장소](https://github.com/bot-loop/bot-record) · 모든 봇의 실행을 같은 형식으로 남기고 다시 채점하는 기록 저장소
 
-- 실행 기록, 제안, 판정의 공통 형식을 정합니다.
-- 봇이 불린 수와 기록된 수를 날마다 대조해, 빠진 기록을 정상으로 보지 않습니다.
-- 병합, 되돌림, 채택 같은 결과로 봇의 판정이 맞았는지 봅니다.
-- 봇 전체의 설계 문서도 여기에 있습니다.
+- **불편했던 일**
+  - 봇이 쓸모 있는지를 느낌으로 판단하게 됨
+  - 기록이 빠진 실행은 문제가 없었던 것처럼 보임
+- **쓰는 곳:** 봇의 정확도 비교. 봇을 계속 쓸지 정할 때. 빠진 실행을 찾을 때
+- **자동으로 하는 일**
+  - 실행, 제안, 판정을 공통 형식으로 저장
+  - 봇을 부른 수와 기록된 수를 날마다 대조
+  - 병합, 되돌림, 채택 결과로 봇의 판정을 다시 채점
+- **달라지는 점**
+  - 서로 다른 봇을 같은 기준으로 비교
+  - 잘 맞는 봇에 일을 더 맡기고 틀리는 봇은 고칠 근거가 생김
+- **남은 일:** 사람의 결과가 쌓인 운영 기록은 아직 없음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/record.svg#gh-light-mode-only"><img alt="bot-record 내부" src="README-diagrams/record.svg"></a><a href="README-diagrams/record.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-record 내부" src="README-diagrams/record.dark.svg"></a>
@@ -648,12 +778,20 @@ legend line met "기록"
 
 ### bot-deploy
 
-[저장소](https://github.com/bot-loop/bot-deploy) · 봇 플랫폼을 쿠버네티스, 일반 서버, 개인 맥에 같은 이미지와 설정으로 올립니다.
+[저장소](https://github.com/bot-loop/bot-deploy) · 봇 플랫폼을 쿠버네티스, 일반 서버, 개인 맥에 올리는 배포 저장소
 
-- PostgreSQL과 Temporal의 설치, 백업, 복구, 경보를 함께 둡니다.
-- 세 환경의 값이 허용한 만큼만 다른지 검사합니다.
-- 구성 요소마다 나갈 수 있는 외부 주소를 정해 둡니다.
-- **아직:** Argo CD로 실제 클러스터에 적용해 보지는 않았습니다.
+- **불편했던 일**
+  - 환경마다 설치 방법이 다르면 개인 맥에서 되던 봇이 서버에서 멈춤
+  - DB 백업은 복구해 보기 전까지 쓸 수 있는지 모름
+- **쓰는 곳:** 봇 플랫폼의 첫 설치와 버전 올리기. 개인 맥에서 미리 돌려 볼 때
+- **자동으로 하는 일**
+  - 같은 이미지와 설정 이름으로 세 환경에 배포
+  - 환경 사이의 값이 허용한 만큼만 다른지 검사
+  - PostgreSQL과 Temporal의 백업, 복구 확인, 경보를 함께 설치
+- **달라지는 점**
+  - 개인 맥에서 확인한 구성을 서버에서도 그대로 씀
+  - 장애가 나면 정해 둔 복구 절차를 따름
+- **남은 일:** Argo CD로 실제 클러스터에 적용하는 확인은 남아 있음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/deploy.svg#gh-light-mode-only"><img alt="bot-deploy 내부" src="README-diagrams/deploy.svg"></a><a href="README-diagrams/deploy.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-deploy 내부" src="README-diagrams/deploy.dark.svg"></a>
@@ -690,4 +828,4 @@ legend line rule "참고"
 
 ---
 
-설치용 저장소: [homebrew-jangseung](https://github.com/bot-loop/homebrew-jangseung), [homebrew-tap](https://github.com/bot-loop/homebrew-tap)(kkaebi), [scoop-bucket](https://github.com/bot-loop/scoop-bucket)(kkaebi). 그림은 [archdeck](https://github.com/dj258255/archdeck)으로 그렸습니다.
+설치용 저장소: [homebrew-jangseung](https://github.com/bot-loop/homebrew-jangseung), [homebrew-tap](https://github.com/bot-loop/homebrew-tap)(kkaebi), [scoop-bucket](https://github.com/bot-loop/scoop-bucket)(kkaebi). 그림 도구: [archdeck](https://github.com/dj258255/archdeck)
