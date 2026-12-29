@@ -24,7 +24,7 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 
 - 개발 일은 jangseung과 software-factory가 담당
 - 리뷰, 배포 확인, 문의 같은 반복 업무는 봇 다섯이 담당
-- 봇의 실행, 승인, 기록, 배포는 공용 저장소 다섯이 처리
+- 봇의 실행, 승인, 기록, 배포는 공용 저장소 다섯이 처리하도록 만드는 중
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/overview.svg#gh-light-mode-only"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.svg"></a><a href="README-diagrams/overview.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.dark.svg"></a>
@@ -33,40 +33,39 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 
 ```dg
 fig overview "ai-workkit 전체 구조" box=row
-cols ask do check act keep
+cols a b c
 rows r1 r2 r3 r4 r5
-node person   "사람" "일을 맡기고 승인" col=ask row=r2 icon=person
-node event    "Slack · GitHub · Jira" "질문, PR, 배포" col=ask row=r4 icon=org
-node kkaebi   "kkaebi" "터미널" col=ask row=r1 icon=screen
-node jangseung "jangseung" "에이전트 작업대" col=do row=r1 icon=platform
-node factory  "software-factory" "일감을 PR로" col=do row=r2 icon=pipeline
-node runtime  "bot-runtime" "봇 실행" col=do row=r4 icon=server
-node bots     "업무 봇 다섯" "리뷰, 배포, 화면, 관측, 문의" col=check row=r4 icon=quality
-node approval "bot-approval" "사람 승인과 서명" col=check row=r3 icon=approve
-node guard    "bot-guard" "승인한 것만 실행" col=act row=r3 icon=key
-node pr       "검증된 PR" "병합은 사람" col=act row=r1 icon=contract
-node record   "bot-record" "기록과 다시 채점" col=act row=r4 icon=metrics
-node ontology "ontology" "기록을 이어서 조회" col=keep row=r3 icon=graph
-node wiki     "llm-wiki" "다음 일에 쓸 규칙" col=keep row=r2 icon=standard
-person -> kkaebi k=ctrl
-kkaebi -> jangseung "작업 요청" k=ctrl
-person -> factory "일감" k=ctrl
-jangseung -> pr "게이트 통과"
+node person "사람" "일을 맡기고 승인" col=a row=r1 icon=person
+node jangseung "jangseung" "kkaebi 등 터미널에서" col=b row=r1 icon=platform
+node pr "검증된 PR" "병합은 사람" col=c row=r1 icon=contract
+node wiki "llm-wiki" "다음 일에 쓸 규칙" col=a row=r2 icon=standard
+node factory "software-factory" "일감을 PR로" col=b row=r2 icon=pipeline
+node guard "bot-guard" "승인한 것만 실행" col=a row=r3 icon=key
+node ontology "ontology" "기록 조회, 제안 접수" col=b row=r3 icon=graph
+node bots "업무 봇 다섯" "리뷰, 배포, 화면, 관측, 문의" col=c row=r3 icon=quality
+node record "bot-record" "기록과 다시 채점" col=b row=r5 icon=metrics
+node approval "bot-approval" "사람 승인과 서명" col=a row=r4 icon=approve
+node runtime "bot-runtime" "이벤트 수신, 봇 실행" col=c row=r4 icon=server
+node deploy "bot-deploy" "DB, Temporal 설치" col=a row=r5 icon=deploy
+node event "Slack · GitHub · Jira" "질문, PR, 배포" col=c row=r5 icon=org
+person -> jangseung "작업"
+person -> factory "일감"
+jangseung -> pr "사람이 올림"
 factory -> pr "검증 통과"
-event -> runtime "이벤트" k=evt
-runtime -> bots "작업" k=ctrl
-bots -> approval "제안" k=evt
-approval -> guard "서명한 승인" k=ctrl
-bots -> record "실행 기록" k=met
-guard -> record "실행 결과" k=met
-guard -> ontology "허용된 동작" k=rule
-record -> ontology "봇 기록" k=met
 wiki -> factory "규범" k=rule
-legend line ctrl "지시"
-legend line evt "이벤트, 제안"
-legend line data "결과물"
-legend line met "기록"
-legend line rule "참고"
+factory -> ontology "저널 조회" k=rule
+ontology -> guard "동작 정의"
+event -> runtime "이벤트"
+runtime -> bots "작업" k=ctrl
+bots -> ontology "제안" k=ctrl
+ontology -> approval "접수" k=ctrl
+approval -> guard "승인 문서" k=ctrl
+runtime -> approval "승인 버튼"
+runtime -> record "실행 기록"
+deploy -> runtime "봇 배포" k=ctrl
+legend line data "지금 연결됨"
+legend line rule "읽기"
+legend line ctrl "만드는 중"
 ```
 
 </details>
@@ -95,7 +94,7 @@ legend line rule "참고"
   - 여러 AI가 같은 폴더를 고치면 변경이 섞임
 - **쓰는 곳:** AI에게 기능 추가나 버그 수정을 맡길 때. 여러 프로젝트를 동시에 진행할 때
 - **자동으로 하는 일**
-  - 세션마다 Git 작업 폴더와 Docker 샌드박스를 따로 만듦
+  - 세션마다 Git 작업 폴더와 서비스용 Docker 샌드박스를 따로 만듦
   - 작업이 끝나면 서비스를 다시 띄우고 API 계약, 화면, 테스트를 확인
   - 통과한 변경은 체크포인트로 저장하고 실패한 이유는 에이전트에게 돌려보냄
 - **달라지는 점**
@@ -110,25 +109,24 @@ legend line rule "참고"
 
 ```dg
 fig jangseung "jangseung 내부" box=row
-cols a b c d
-rows r1 r2
+cols a b c
+rows r1 r2 r3
 node user "사람" "요청과 확인" icon=person col=a row=r1
-node desk "작업대" "세션 카드와 터미널" icon=screen col=b row=r1
-node studio "스튜디오 서버" "세션 관리" icon=server col=c row=r1
-node cli "AI 코딩 CLI" "세션마다 하나" icon=lucide:bot col=d row=r1
-node work "작업 복사본" "Git, 샌드박스" icon=file col=d row=r2
-node gate "검증 게이트" "재시작, 계약, 화면, 테스트" icon=quality col=c row=r2
-node point "체크포인트" "통과한 변경만" icon=storage col=b row=r2
+node desk "1. 작업대" "세션 카드와 터미널" icon=screen col=b row=r1
+node studio "2. 스튜디오 서버" "세션 관리" icon=server col=c row=r1
+node cli "3. AI 코딩 CLI" "세션마다 하나" icon=lucide:bot col=c row=r2
+node work "4. 작업 복사본" "Git 복제본" icon=file col=c row=r3
+node gate "5. 검증 게이트" "재시작, 계약, 화면, 테스트" icon=quality col=b row=r3
+node point "6. 체크포인트" "통과분, 사람이 PR로" icon=storage col=a row=r3
 zone app "jangseung" kind=ours : desk studio cli work gate point
-user -> desk k=ctrl
-desk -> studio "요청" k=sync
-studio -> cli "실행" k=ctrl
+user -> desk
+desk -> studio "요청"
+studio -> cli "실행"
 cli -> work "코드 수정"
-work -> gate "끝났다고 할 때" k=evt
+work -> gate "끝났다고 할 때"
 gate -> point "통과"
 gate -> cli "실패 이유" k=dlq
-legend line ctrl "지시"
-legend line data "변경"
+legend line data "진행"
 legend line dlq "실패"
 ```
 
@@ -158,20 +156,21 @@ legend line dlq "실패"
 
 ```dg
 fig kkaebi "kkaebi 내부" box=row
-node key "키보드" "한글 입력" icon=person
-node prog "셸과 AI CLI" "글자와 상태 신호" icon=lucide:terminal
-node script "스크립트" "btctl" icon=file
-node app "앱" "창, 탭, 분할, 설정" icon=platform
-node term "터미널 엔진" "글자와 화면 상태" icon=server
-node draw "그리기" "GPU" icon=screen
+cols a b c
+rows r1 r2
+node key "키보드" "한글 입력" icon=person col=a row=r1
+node script "스크립트" "btctl" icon=file col=a row=r2
+node app "앱" "창, 탭, 분할, 알림" icon=platform col=b row=r1
+node term "터미널 엔진" "글자와 화면 상태" icon=server col=b row=r2
+node prog "셸과 AI CLI" "글자와 상태 신호" icon=lucide:terminal col=c row=r2
+node draw "그리기" "GPU 또는 CPU" icon=screen col=c row=r1
 zone k "kkaebi" kind=ours : app term draw
-key -> app k=ctrl
-script -> app "조종" k=ctrl
-app -> prog "입력"
-prog -> term "출력"
-term -> draw "바뀐 줄"
-legend line ctrl "조작"
-legend line data "글자"
+key -> app
+script -> app "조종"
+app -> term "입력, 상태" end=both
+term -> prog "입출력" end=both
+app -> draw "화면"
+legend line data "흐름"
 ```
 
 </details>
@@ -188,7 +187,7 @@ legend line data "글자"
   - 규칙 파일에 적은 부탁은 에이전트가 어길 수 있음
 - **쓰는 곳:** 할 일이 이슈로 정리돼 있고 테스트 명령이 있는 저장소
 - **자동으로 하는 일**
-  - 이슈를 읽고 빠진 내용을 확인한 뒤 격리된 컨테이너에서 구현
+  - 이슈를 읽고 빠진 내용을 확인한 뒤 설정에 따라 컨테이너나 호스트에서 구현
   - 저장소가 정한 검증 명령을 직접 실행하고 종료 코드로 판정
   - 판정 기준이나 CI 설정을 건드린 변경은 중단
   - 시도한 기록을 모두 저널에 저장
@@ -204,27 +203,28 @@ legend line data "글자"
 
 ```dg
 fig factory "software-factory 내부" box=row
-cols a b c d e f
-rows r1 r2 r3
-node issue "일감" "이슈" icon=contract col=a row=r2
-node norm "규범" "llm-wiki" icon=standard col=c row=r1
-node pick "일감 접수" "빠진 절 확인" icon=sink col=b row=r2
-node agent "코딩 에이전트" "격리된 컨테이너" icon=lucide:bot col=c row=r2
-node verify "검증" "저장소가 정한 명령" icon=quality col=d row=r2
-node review "리뷰" "한 번 더 확인" icon=approve col=e row=r2
-node pr "PR" "병합은 사람" icon=deploy col=f row=r2
-node journal "저널" "모든 시도" icon=storage col=d row=r3
+cols a b c
+rows r0 r1 r2 r3
+node norm "llm-wiki" "규범, 실행 기록" icon=standard col=c row=r0
+node issue "일감" "이슈" icon=contract col=a row=r1
+node pick "1. 일감 접수" "빠진 절 확인" icon=sink col=b row=r1
+node agent "2. 코딩 에이전트" "컨테이너 또는 호스트" icon=lucide:bot col=c row=r1
+node verify "3. 검증" "보호 경로, 검증 명령" icon=quality col=c row=r2
+node review "4. 리뷰" "설정하면 실행" icon=approve col=b row=r2
+node pr "5. PR" "병합은 사람" icon=deploy col=a row=r2
+node journal "저널" "모든 시도" icon=storage col=c row=r3
 zone f "software-factory" kind=ours : pick agent verify review journal
-issue -> pick k=evt
-norm -> agent "문맥" k=rule
-pick -> agent "맡김" k=ctrl
+issue -> pick
+norm -> agent "규범, 기록" end=both k=rule
+pick -> agent "맡김"
 agent -> verify "변경"
+verify -> agent "실패하면 다시" k=dlq
 verify -> review "통과"
 review -> pr "올림"
-verify -> journal "기록" k=met
-legend line data "변경"
-legend line met "기록"
-legend line rule "참고"
+verify -> journal "단계마다 기록"
+legend line data "진행"
+legend line dlq "실패"
+legend line rule "읽기와 쓰기"
 ```
 
 </details>
@@ -244,8 +244,8 @@ legend line rule "참고"
   - 봇이 할 수 있는 동작의 이름과 승인 조건을 한곳에서 관리
 - **달라지는 점**
   - 흩어진 기록을 명령 한 번으로 조회
-  - 새 동작을 더할 때 승인과 실행 저장소가 같은 정의를 씀
-- **남은 일:** 동작은 제안까지 담당. 실행은 승인을 거쳐 bot-guard가 맡음
+  - bot-guard는 ontology의 동작 정의를 버전 고정해 씀
+- **남은 일:** 제안 접수는 만드는 중. 실행은 승인을 거쳐 bot-guard가 맡는 구조
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/ontology.svg#gh-light-mode-only"><img alt="ontology 내부" src="README-diagrams/ontology.svg"></a><a href="README-diagrams/ontology.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ontology 내부" src="README-diagrams/ontology.dark.svg"></a>
@@ -256,25 +256,27 @@ legend line rule "참고"
 fig ontology "ontology 내부" box=row
 cols a b c
 rows r1 r2 r3 r4
-node journal "저널" "software-factory" icon=storage col=c row=r4
-node src "GitHub, 봇 기록" "일하는 흔적" icon=org col=a row=r2
-node collect "수집기" "같은 대상끼리 묶음" icon=sink col=b row=r2
+node guard "bot-guard" "동작 정의를 고정해 씀" icon=key col=a row=r1
 node defs "정의" "객체, 관계, 동작" icon=contract col=b row=r1
+node src "GitHub, Jira, 알림" "일하는 흔적" icon=org col=a row=r2
+node collect "수집기" "같은 대상끼리 묶음" icon=sink col=b row=r2
 node store "객체 저장소" "PostgreSQL" icon=storage col=c row=r2
-node api "조회 API" "권한 확인" icon=endpoint col=b row=r3
+node approval "bot-approval" "승인 관문" icon=approve col=a row=r3
+node api "조회 API" "제안 접수는 만드는 중" icon=endpoint col=b row=r3
+node use "사람" "질문" icon=person col=a row=r4
 node cli "명령줄 조회" "저널 읽기 전용" icon=lucide:terminal col=b row=r4
-node use "사람과 봇" "질문" icon=person col=a row=r3
-zone o "ontology" kind=ours : collect defs store api cli
+node journal "저널" "software-factory" icon=storage col=c row=r4
+zone o "ontology" kind=ours : defs collect store api cli
+defs -> guard "생성 파일"
 src -> collect
-collect -> store
 defs -> collect "규칙" k=rule
-api -> store "조회" k=rule
-use -> api k=sync
-use -> cli k=sync
-cli -> journal "읽기" k=rule
-legend line data "저장"
-legend line rule "읽기"
-legend line sync "질문"
+collect -> store
+store -> api "조회" k=rule
+approval -> api "소유 팀" k=rule
+use -> cli
+journal -> cli "읽기" k=rule
+legend line data "흐름"
+legend line rule "조회"
 ```
 
 </details>
@@ -304,23 +306,22 @@ legend line sync "질문"
 
 ```dg
 fig wiki "llm-wiki 내부" box=row
-cols a b c d e
-rows r1 r2
-node runs "실행 기록" "software-factory" icon=storage col=a row=r1
-node raw "원본" "raw/, 고치지 않음" icon=file col=b row=r1
-node obs "관찰" "wiki/, 에이전트가 씀" icon=standard col=c row=r1
-node lint "검사기" "근거, 링크, 기한" icon=quality col=c row=r2
-node norm "규범" "norms/, 사람이 고름" icon=approve col=d row=r1
-node next "다음 작업" "문맥으로 들어감" icon=pipeline col=e row=r1
+cols a b c
+rows r0 r1 r2
+node lint "검사기" "근거, 링크, 기한" icon=quality col=c row=r0
+node runs "1. 실행 기록" "software-factory" icon=storage col=a row=r1
+node raw "2. 원본" "raw/, 고치지 않음" icon=file col=b row=r1
+node obs "3. 관찰" "wiki/, 에이전트가 씀" icon=standard col=c row=r1
+node norm "4. 규범" "norms/, 사람이 고름" icon=approve col=c row=r2
+node next "5. 다음 작업" "software-factory" icon=pipeline col=b row=r2
 zone w "llm-wiki" kind=ours : raw obs norm lint
-runs -> raw "모음"
+runs -> raw "PR로 들임"
 raw -> obs "근거"
 lint -> obs "검사" k=rule
-obs -> norm "사람이 승인" k=ctrl
-norm -> next
+obs -> norm "사람 승인"
+norm -> next "문맥"
 legend line data "내용"
 legend line rule "검사"
-legend line ctrl "승인"
 ```
 
 </details>
@@ -328,7 +329,7 @@ legend line ctrl "승인"
 
 ## 업무 봇
 
-다섯 봇의 권한은 읽기와 제안까지임. 이슈 생성이나 배포 승격은 사람이 승인한 뒤 bot-guard가 실행함.
+다섯 봇의 권한은 읽기와 제안까지임. 이슈 생성이나 배포 승격은 사람이 승인한 뒤 bot-guard가 실행하는 구조로 만드는 중.
 
 ### review-bot
 
@@ -345,7 +346,7 @@ legend line ctrl "승인"
 - **달라지는 점**
   - 검토자는 근거가 확인된 지적부터 읽음
   - 프롬프트와 모델 교체를 정답 PR 세트의 결과로 정함
-- **남은 일:** 실제 모델 연결 전
+- **남은 일:** 실제 모델 연결 전. 다시 채점은 손으로 실행
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/review.svg#gh-light-mode-only"><img alt="review-bot 내부" src="README-diagrams/review.svg"></a><a href="README-diagrams/review.dark.svg#gh-dark-mode-only" style="display:none"><img alt="review-bot 내부" src="README-diagrams/review.dark.svg"></a>
@@ -354,25 +355,25 @@ legend line ctrl "승인"
 
 ```dg
 fig review "review-bot 내부" box=row
-cols a b c d e
+cols a b c
 rows r1 r2 r3
-node pr "PR" "바뀐 코드" icon=contract col=a row=r2
-node test "테스트" "비밀값 없음" icon=quality col=b row=r1
-node find "지적 모델" "문제 찾기" icon=lucide:bot col=b row=r2
-node verify "검증 모델" "근거와 반례" icon=lucide:bot col=c row=r2
-node rule "규칙 코드" "파일과 대조" icon=clean col=d row=r2
-node out "리뷰 결과" "댓글만" icon=screen col=e row=r2
-node score "다시 채점" "병합 뒤 90일까지" icon=metrics col=d row=r3
-zone r "review-bot" kind=ours : test find verify rule score
+node pr "1. PR" "바뀐 코드" icon=contract col=a row=r1
+node test "2. 테스트" "비밀값 없음" icon=quality col=b row=r1
+node find "2. 지적 모델" "모델 연결 전" icon=lucide:bot col=a row=r2
+node verify "3. 검증 모델" "모델 연결 전" icon=lucide:bot col=b row=r2
+node rule "4. 규칙 코드" "파일과 대조" icon=clean col=c row=r2
+node out "5. 실행 요약" "작성자가 읽음" icon=screen col=c row=r3
+node score "6. 다시 채점" "지금은 손으로 실행" icon=metrics col=b row=r3
+zone r "review-bot" kind=ours : test find verify rule out score
 pr -> test
 pr -> find
 find -> verify "지적"
-test -> rule "기록"
+test -> verify "기록"
 verify -> rule "주장"
 rule -> out "통과한 지적"
-out -> score "사람의 반응" k=met
-legend line data "내용"
-legend line met "결과"
+out -> score "병합 뒤" k=ctrl
+legend line data "흐름"
+legend line ctrl "만드는 중"
 ```
 
 </details>
@@ -393,7 +394,7 @@ legend line met "결과"
 - **달라지는 점**
   - 사람은 달라진 응답만 보고 승격 여부를 정함
   - 실패하면 관련 있어 보이는 PR이 함께 나와 원인을 좁히기 쉬움
-- **남은 일:** 데모 서비스로 확인하는 단계. 실제 서비스의 기대값은 없음
+- **남은 일:** 데모 서비스로 확인하는 단계. 실제 서비스의 기대값은 없음. 배포 이벤트 연결과 승격 제안 전송은 만드는 중
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/deploycheck.svg#gh-light-mode-only"><img alt="deploy-check 내부" src="README-diagrams/deploycheck.svg"></a><a href="README-diagrams/deploycheck.dark.svg#gh-dark-mode-only" style="display:none"><img alt="deploy-check 내부" src="README-diagrams/deploycheck.dark.svg"></a>
@@ -402,27 +403,26 @@ legend line met "결과"
 
 ```dg
 fig deploycheck "deploy-check 내부" box=row
-cols a b c d e
-rows r1 r2 r3
-node push "배포 이벤트" "bot-runtime" icon=deploy col=a row=r2
-node job "확인 작업" "한 번 쓰고 지움" icon=pipeline col=b row=r2
-node expect "기대값" "사람만 바꿈" icon=contract col=a row=r1
+cols a b c
+rows r0 r1 r2 r3
+node expect "기대값" "사람만 바꿈" icon=contract col=c row=r0
+node push "배포 이벤트" "설정 저장소 push" icon=deploy col=a row=r1
+node job "확인 작업" "한 번 쓰고 지움" icon=pipeline col=b row=r1
 node run "기대값 실행" "Hurl" icon=quality col=c row=r1
-node comp "버전 비교" "기존 둘과 새 버전" icon=clean col=c row=r3
-node rep "보고와 배포 노트" "PR 번호로 근거" icon=file col=d row=r2
-node appr "bot-approval" "승격 제안" icon=approve col=e row=r2
-zone d "deploy-check" kind=ours : job run comp rep
-push -> job k=evt
-expect -> run k=rule
-job -> run k=ctrl
-job -> comp k=ctrl
+node merged "병합된 PR" "GitHub" icon=org col=a row=r2
+node rep "보고와 배포 노트" "PR 번호로 근거" icon=file col=b row=r2
+node comp "버전 비교" "따로 실행" icon=clean col=c row=r2
+node appr "bot-approval" "승격 승인" icon=approve col=b row=r3
+zone d "deploy-check" kind=ours : expect job run comp rep
+push -> job k=ctrl
+expect -> run
+job -> run
 run -> rep "판정"
 comp -> rep "차이"
-rep -> appr "통과하면" k=evt
-legend line ctrl "실행"
-legend line data "결과"
-legend line evt "이벤트, 제안"
-legend line rule "참고"
+merged -> rep
+rep -> appr "승격 제안" k=ctrl
+legend line data "흐름"
+legend line ctrl "만드는 중"
 ```
 
 </details>
@@ -453,27 +453,29 @@ legend line rule "참고"
 
 ```dg
 fig uiqa "ui-qa 내부" box=row
-cols a b c d e
-rows r1 r2 r3
-node spec "기획 문서" icon=file col=a row=r2
-node draft "테스트 초안" "근거 없는 것은 따로" icon=contract col=b row=r2
-node ok "사람 승인" icon=approve col=b row=r1
-node run "화면 실행" "Playwright" icon=screen col=c row=r2
-node log "서버 기록" icon=storage col=d row=r1
-node judge "판정" "기록과 대조" icon=quality col=d row=r2
-node ev "증거" "영상, 실행 과정" icon=file col=e row=r2
-node why "원인 분류" "네 가지" icon=clean col=e row=r3
-zone u "ui-qa" kind=ours : draft run judge ev why
+cols a b c
+rows r1 r2 r3 r4
+node spec "1. 기획 문서" icon=file col=a row=r1
+node draft "2. 테스트 초안" "모델 호출은 손으로" icon=contract col=b row=r1
+node ok "3. 사람 승인" icon=approve col=c row=r1
+node log "서버 기록" icon=storage col=a row=r2
+node judge "5. 판정" "기록과 대조" icon=quality col=b row=r2
+node run "4. 화면 실행" "Playwright" icon=screen col=c row=r2
+node ev "6. 증거" "영상, 실행 과정" icon=file col=b row=r3
+node why "원인 분류" "실패만" icon=clean col=c row=r3
+node heal "수리 제안" "선택자만, 손으로 실행" icon=lucide:wrench col=c row=r4
+zone u "ui-qa" kind=ours : ok draft judge run ev why heal
 spec -> draft
-draft -> ok k=evt
-ok -> run "승인한 것만" k=ctrl
-run -> judge "화면 결과"
-log -> judge "실제 요청"
+draft -> ok
+ok -> run "승인한 것만"
+run -> judge "결과"
+log -> judge "요청"
 judge -> ev "보관"
 judge -> why "실패" k=dlq
-legend line data "내용"
-legend line ctrl "실행"
+why -> heal k=ctrl
+legend line data "흐름"
 legend line dlq "실패"
+legend line ctrl "만드는 중"
 ```
 
 </details>
@@ -491,11 +493,11 @@ legend line dlq "실패"
   - API마다 시간대별 응답 시간을 쌓아 계속 느린 곳을 찾음
   - 느린 구간, 차례로 부르는 호출, 캐시 손실을 근거로 첨부
   - 알림 투표를 모아 끌 알림을 제안
-  - 의심스러운 IP의 차단을 제안. 두 사람이 승인해야 실행
+  - 의심스러운 IP의 차단 제안 파일을 작성. 두 사람 승인 뒤 실행하는 연결은 만드는 중
 - **달라지는 점**
   - 대시보드를 뒤지는 일이 후보 목록 검토로 바뀜
   - 이슈에 근거가 붙어 있어 조사부터 다시 할 필요가 적음
-- **남은 일:** 로컬 데모 환경에서 확인하는 단계
+- **남은 일:** 로컬 데모 환경에서 확인하는 단계. 승인 연결은 만드는 중
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/opsboard.svg#gh-light-mode-only"><img alt="ops-board 내부" src="README-diagrams/opsboard.svg"></a><a href="README-diagrams/opsboard.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ops-board 내부" src="README-diagrams/opsboard.dark.svg"></a>
@@ -504,24 +506,28 @@ legend line dlq "실패"
 
 ```dg
 fig opsboard "ops-board 내부" box=row
-node obs "관측 데이터" "Prometheus, Tempo" icon=metrics
-node access "접근 기록" "게이트웨이" icon=gateway
-node sketch "시간대별 누적" "응답 시간 분포" icon=storage
-node rule "규칙" "늘 느림, 오류 증가" icon=clean
-node block "공격 탐지" "5분 단위" icon=alarm
-node ev "근거" "느린 구간" icon=graph
-node board "후보 화면" "읽기 전용" icon=screen
-node appr "bot-approval" "이슈, 차단 제안" icon=approve
-zone o "ops-board" kind=ours : sketch rule block ev board
-obs -> sketch
+cols a b c
+rows r0 r1 r2 r3
+node prom "Prometheus" "오류 지표" icon=metrics col=c row=r0
+node span "span 파일" "OpenTelemetry" icon=file col=a row=r1
+node sketch "시간대별 누적" "응답 시간 분포" icon=storage col=b row=r1
+node rule "규칙" "늘 느림, 오류 증가" icon=clean col=c row=r1
+node board "후보 화면" "읽기 전용" icon=screen col=b row=r2
+node ev "근거" "Tempo의 느린 구간" icon=graph col=c row=r2
+node access "접근 기록" "게이트웨이" icon=gateway col=a row=r3
+node block "공격 탐지" "5분 단위" icon=alarm col=b row=r3
+node appr "bot-approval" "이슈, 차단 승인" icon=approve col=c row=r3
+zone o "ops-board" kind=ours : sketch rule board ev block
+span -> sketch
 sketch -> rule
+prom -> rule
 rule -> ev "후보"
 ev -> board
 access -> block
-board -> appr "이슈로 만들기" k=evt
-block -> appr "차단, 2인 승인" k=evt
-legend line data "데이터"
-legend line evt "제안"
+board -> appr "이슈 제안" k=ctrl
+block -> appr "차단 제안" k=ctrl
+legend line data "흐름"
+legend line ctrl "만드는 중"
 ```
 
 </details>
@@ -542,7 +548,7 @@ legend line evt "제안"
 - **달라지는 점**
   - 담당자는 봇이 못 찾은 질문에 집중
   - 답마다 근거 링크가 있어 바로 확인 가능
-- **남은 일:** 아침 현황판은 계획 단계
+- **남은 일:** bot-runtime 연결, 모델 연결, 이슈 조회, 코드 조사, 답 게시는 만드는 중. 아침 현황판은 계획 단계
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/workbot.svg#gh-light-mode-only"><img alt="work-bot 내부" src="README-diagrams/workbot.svg"></a><a href="README-diagrams/workbot.dark.svg#gh-dark-mode-only" style="display:none"><img alt="work-bot 내부" src="README-diagrams/workbot.dark.svg"></a>
@@ -551,27 +557,29 @@ legend line evt "제안"
 
 ```dg
 fig workbot "work-bot 내부" box=row
-node msg "질문" "bot-runtime이 전달" icon=person
-node route "길 고르기" "규칙, 작은 모델" icon=clean
-node ask "되묻기" "확신이 낮을 때" icon=alarm
-node issue "이슈 조회" icon=contract
-node wiki "위키 검색" "llm-wiki" icon=standard
-node code "코드 조사" "읽기 전용 에이전트" icon=lucide:bot
-node card "답 카드" "확인한 것, 못 한 것, 근거" icon=screen
-node score "채점" "사람의 버튼" icon=metrics
+cols a b c
+rows r1 r2 r3 r4
+node msg "질문" "지금은 저장한 파일" icon=person col=a row=r1
+node route "길 고르기" "규칙, 작은 모델" icon=clean col=b row=r1
+node ask "되묻기" "확신이 낮을 때" icon=alarm col=c row=r1
+node issue "이슈 조회" icon=contract col=a row=r2 st=plan
+node wiki "위키 검색" "llm-wiki" icon=standard col=b row=r2
+node code "코드 조사" "읽기 전용 에이전트" icon=lucide:bot col=c row=r2 st=plan
+node card "답 카드" "확인한 것, 못 한 것, 근거" icon=screen col=b row=r3
+node score "채점" "사람의 버튼" icon=metrics col=b row=r4
 zone w "work-bot" kind=ours : route ask issue wiki code card score
-msg -> route k=evt
-route -> ask k=ctrl
+msg -> route
+route -> ask
 route -> issue k=ctrl
-route -> wiki k=ctrl
+route -> wiki
 route -> code k=ctrl
-issue -> card
+issue -> card k=ctrl
 wiki -> card
-code -> card
-card -> score "반응" k=met
-legend line ctrl "맡김"
-legend line data "근거"
-legend line met "결과"
+code -> card k=ctrl
+card -> score "반응" k=ctrl
+legend line data "흐름"
+legend line ctrl "만드는 중"
+legend st plan "만드는 중"
 ```
 
 </details>
@@ -589,7 +597,7 @@ legend line met "결과"
 - **쓰는 곳:** Slack, GitHub, Jira의 이벤트로 움직이는 모든 봇
 - **자동으로 하는 일**
   - 이벤트의 서명과 중복을 확인하고 맡을 봇에 전달
-  - 봇마다 동시 실행 수, 하루 실행 수, 토큰, 비용의 상한 적용
+  - 봇마다 동시 실행 수, 하루 실행 수, 토큰의 상한 적용. 비용 상한 연결은 만드는 중
   - 중간에 끊긴 실행을 Temporal이 이어서 처리
 - **달라지는 점**
   - 새 봇은 정의와 고유한 판단만 만들면 됨
@@ -603,28 +611,34 @@ legend line met "결과"
 
 ```dg
 fig runtime "bot-runtime 내부" box=row
-cols a b c d e
-rows r1 r2
+cols a b c
+rows r1 r2 r3 r4
 node ev "Slack · GitHub · Jira" icon=org col=a row=r1
-node gw "관문" "서명, 중복 확인" icon=gateway col=b row=r1
-node inbox "받은 이벤트" "PostgreSQL" icon=storage col=c row=r1
-node disp "디스패처" "맡을 봇과 예산" icon=pipeline col=d row=r1
-node def "봇 정의" "권한, 도구, 상한" icon=contract col=e row=r1
-node queue "작업 큐" "Temporal" icon=topic col=d row=r2
-node worker "공용 워커" "봇 실행" icon=server col=c row=r2
-node pub "게시기" "원래 자리로만" icon=screen col=b row=r2
-zone r "bot-runtime" kind=ours : gw inbox disp def queue worker pub
-ev -> gw k=evt
+node gw "1. 관문" "서명, 중복 확인" icon=gateway col=b row=r1
+node inbox "2. 받은 이벤트" "PostgreSQL" icon=storage col=c row=r1
+node onto "ontology" "제안 접수" icon=graph col=a row=r3
+node appr "bot-approval" "승인 처리" icon=approve col=a row=r2
+node disp "3. 디스패처" "맡을 봇 고르기" icon=pipeline col=c row=r2
+node pub "6. 게시기" "원래 자리로만" icon=screen col=b row=r4
+node worker "5. 공용 워커" "실행 수와 토큰 상한" icon=server col=b row=r3
+node queue "4. 작업 큐" "Temporal" icon=topic col=c row=r3
+node rec "bot-record" "실행 기록" icon=metrics col=a row=r4
+node def "봇 정의" "권한, 도구, 상한" icon=contract col=b row=r2
+zone r "bot-runtime" kind=ours : gw inbox disp queue worker pub def
+ev -> gw
 gw -> inbox "저장"
-inbox -> disp "새 이벤트"
+inbox -> disp
+disp -> queue "작업"
+queue -> worker
 def -> disp k=rule
-disp -> queue "작업" k=ctrl
-queue -> worker k=ctrl
 worker -> pub "답"
-legend line evt "이벤트"
-legend line data "저장, 결과"
-legend line ctrl "작업"
+gw -> appr "버튼"
+worker -> rec
+worker -> onto "제안" k=ctrl
+onto -> appr k=ctrl
+legend line data "흐름"
 legend line rule "참고"
+legend line ctrl "만드는 중"
 ```
 
 </details>
@@ -641,11 +655,11 @@ legend line rule "참고"
 - **자동으로 하는 일**
   - 버튼을 누른 순간 승인 권한을 다시 확인
   - 자기 제안의 승인을 거절하고 위험한 일은 두 사람의 승인을 받음
-  - 승인을 특정 커밋과 기한에 묶어 한 번만 쓰게 함
+  - 승인을 기한에 묶어 한 번만 쓰게 함
 - **달라지는 점**
   - 사람은 내용을 보고 버튼만 누름
   - 승인 기록이 서명된 문서로 남아 나중에 확인 가능
-- **남은 일:** 승인 카드 전송과 결과 알림을 만드는 중
+- **남은 일:** 제안 접수 연결, bot-guard로 승인 문서 전달, 승인 카드 전송, 결과 알림을 만드는 중
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/approval.svg#gh-light-mode-only"><img alt="bot-approval 내부" src="README-diagrams/approval.svg"></a><a href="README-diagrams/approval.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-approval 내부" src="README-diagrams/approval.dark.svg"></a>
@@ -654,26 +668,27 @@ legend line rule "참고"
 
 ```dg
 fig approval "bot-approval 내부" box=row
-cols a b c d
-rows r1 r2
-node bot "봇" "동작, 대상, 이유" icon=server col=a row=r1
-node gate "제안 접수" "내용을 고정" icon=sink col=b row=r1
-node human "승인자" "버튼" icon=person col=a row=r2
-node rule "승인 규칙" "권한, 인원, 기한" icon=clean col=b row=r2
-node state "승인 상태" "SQLite, PostgreSQL" icon=storage col=c row=r1
-node sign "서명" "ed25519" icon=key col=c row=r2
-node guard "bot-guard" "실행" icon=approve col=d row=r2
+cols a b c
+rows r1 r2 r3
+node bot "1. 봇" "동작, 대상, 이유" icon=server col=a row=r1
+node onto "2. ontology" "제안 원본" icon=graph col=b row=r1
+node gate "3. 제안 접수" "ID를 받아 고정" icon=sink col=c row=r1
+node human "4. 승인자" "버튼, bot-runtime 전달" icon=person col=a row=r2
+node rule "5. 승인 규칙" "권한, 인원, 기한" icon=clean col=b row=r2
+node state "승인 상태" "SQLite, PostgreSQL" icon=storage col=c row=r2
+node guard "7. bot-guard" "실행" icon=key col=a row=r3
+node sign "6. 서명" "ed25519" icon=key col=b row=r3
 zone a "bot-approval" kind=ours : gate rule state sign
-bot -> gate "제안" k=evt
+bot -> onto "제안" k=ctrl
+onto -> gate "접수" k=ctrl
 gate -> state "저장"
-human -> rule "승인" k=ctrl
+human -> rule "승인"
 rule -> state "대조" k=rule
-rule -> sign "조건 충족" k=ctrl
-sign -> guard "승인 문서"
-legend line evt "제안"
-legend line ctrl "승인"
-legend line data "저장, 문서"
+rule -> sign "조건 충족"
+sign -> guard "승인 문서" k=ctrl
+legend line data "흐름"
 legend line rule "확인"
+legend line ctrl "만드는 중"
 ```
 
 </details>
@@ -694,7 +709,7 @@ legend line rule "확인"
 - **달라지는 점**
   - 토큰 관리와 보안 검토를 저장소 하나에 모음
   - 새 봇을 더해도 변경 권한은 늘지 않음
-- **남은 일:** IP 차단은 적용 여부를 다시 읽는 기능이 없어 꺼 둠
+- **남은 일:** 승인 문서 전달과 실행 기록 전송은 만드는 중. IP 차단은 적용 여부를 다시 읽는 기능이 없어 꺼 둠
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/guard.svg#gh-light-mode-only"><img alt="bot-guard 내부" src="README-diagrams/guard.svg"></a><a href="README-diagrams/guard.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-guard 내부" src="README-diagrams/guard.dark.svg"></a>
@@ -703,24 +718,27 @@ legend line rule "확인"
 
 ```dg
 fig guard "bot-guard 내부" box=row
-node doc "승인 문서" "bot-approval" icon=contract
-node agent "에이전트" "토큰 없음" icon=lucide:bot
-node exec "실행기" "서명, 허용 목록, 1회" icon=key
-node box "샌드박스" "폴더와 네트워크 제한" icon=approve
-node proxy "읽기 프록시" "허용한 조회만" icon=gateway
-node ext "GitHub, 경보 설정" "실제로 바뀌는 곳" icon=org
-node rec "bot-record" "실행 결과" icon=metrics
+cols a b c
+rows r1 r2 r3 r4
+node onto "ontology" "동작 정의, 버전 고정" icon=graph col=b row=r1
+node doc "승인 문서" "bot-approval" icon=contract col=a row=r2
+node exec "실행기" "서명, 허용 목록, 1회" icon=key col=b row=r2
+node ext "바깥 시스템" "GitHub, 경보, 설정 저장소" icon=org col=c row=r3
+node rec "bot-record" "실행 결과" icon=metrics col=c row=r2
+node agent "에이전트" "토큰 없음" icon=lucide:bot col=a row=r3
+node box "샌드박스" "폴더와 네트워크 제한" icon=approve col=b row=r3
+node proxy "읽기 프록시" "허용한 GitHub 조회만" icon=gateway col=b row=r4
 zone g "bot-guard" kind=ours : exec box proxy
+onto -> exec
 doc -> exec k=ctrl
-exec -> ext "실행하고 다시 읽음" k=sync
-agent -> box "안에서만 실행" k=ctrl
-box -> proxy "읽기 요청" k=rule
+exec -> ext "실행, 확인"
+exec -> rec "기록" k=ctrl
+agent -> box "안에서 실행"
+box -> proxy "읽기" k=rule
 proxy -> ext "조회" k=rule
-exec -> rec "기록" k=met
-legend line ctrl "실행"
-legend line sync "변경"
+legend line data "흐름"
 legend line rule "읽기"
-legend line met "기록"
+legend line ctrl "만드는 중"
 ```
 
 </details>
@@ -741,7 +759,7 @@ legend line met "기록"
 - **달라지는 점**
   - 서로 다른 봇을 같은 기준으로 비교
   - 잘 맞는 봇에 일을 더 맡기고 틀리는 봇은 고칠 근거가 생김
-- **남은 일:** 사람의 결과가 쌓인 운영 기록은 아직 없음
+- **남은 일:** 호출 기록 연동, 날마다 대조, 다시 채점 실행은 만드는 중. 사람의 결과가 쌓인 운영 기록은 아직 없음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/record.svg#gh-light-mode-only"><img alt="bot-record 내부" src="README-diagrams/record.svg"></a><a href="README-diagrams/record.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-record 내부" src="README-diagrams/record.dark.svg"></a>
@@ -750,27 +768,29 @@ legend line met "기록"
 
 ```dg
 fig record "bot-record 내부" box=row
-cols a b c d e
-rows r1 r2
-node bots "모든 봇" icon=server col=a row=r1
+cols a b c
+rows r1 r2 r3 r4
+node bots "bot-runtime" "bot-approval도 전송" icon=server col=a row=r1
 node schema "공통 형식" "실행, 제안, 판정" icon=contract col=b row=r1
 node otel "기록 내보내기" "OpenTelemetry" icon=pipeline col=c row=r1
-node lf "기록 저장소" "Langfuse" icon=storage col=d row=r1
-node call "호출 기록" "불린 횟수" icon=file col=b row=r2
-node recon "일일 대조" "빠진 기록 찾기" icon=quality col=c row=r2
-node result "사람의 결과" "병합, 되돌림, 채택" icon=person col=e row=r2
-node score "다시 채점" icon=metrics col=d row=r2
+node sf "software-factory" "저널 변환" icon=file col=a row=r2
+node call "호출 기록" "불린 횟수" icon=file col=b row=r2 st=plan
+node recon "일일 대조" "빠진 기록 찾기" icon=quality col=b row=r3
+node lf "Langfuse" "기록 저장, 따로 설치" icon=storage col=c row=r3
+node score "다시 채점" "판정 함수" icon=metrics col=b row=r4
+node result "사람의 결과" "병합, 되돌림, 채택" icon=person col=a row=r4 st=plan
 zone r "bot-record" kind=ours : schema otel lf call recon score
 bots -> schema "실행"
+sf -> schema
 schema -> otel
-otel -> lf k=met
-bots -> call k=met
-call -> recon "호출 수"
-lf -> recon "기록 수"
-result -> score
-lf -> score "봇의 판정"
-legend line data "내용"
-legend line met "기록"
+otel -> lf
+call -> recon k=ctrl
+lf -> recon k=ctrl
+result -> score k=ctrl
+lf -> score "봇의 판정" k=ctrl
+legend line data "흐름"
+legend line ctrl "만드는 중"
+legend st plan "만드는 중"
 ```
 
 </details>
@@ -791,7 +811,7 @@ legend line met "기록"
 - **달라지는 점**
   - 개인 맥에서 확인한 구성을 서버에서도 그대로 씀
   - 장애가 나면 정해 둔 복구 절차를 따름
-- **남은 일:** Argo CD로 실제 클러스터에 적용하는 확인은 남아 있음
+- **남은 일:** 봇 서비스는 아직 배포 대상에 없음. Argo CD로 실제 클러스터에 적용하는 확인은 남아 있음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/deploy.svg#gh-light-mode-only"><img alt="bot-deploy 내부" src="README-diagrams/deploy.svg"></a><a href="README-diagrams/deploy.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-deploy 내부" src="README-diagrams/deploy.dark.svg"></a>
@@ -800,27 +820,28 @@ legend line met "기록"
 
 ```dg
 fig deploy "bot-deploy 내부" box=row
-cols a b c d
-rows r1 r2 r3
-node ver "버전 표" "이미지와 차트 고정" icon=contract col=a row=r1
-node check "일치 검사" "환경별 차이" icon=quality col=b row=r1
-node helm "Helm" icon=deploy col=c row=r1
-node comp "Docker Compose" icon=deploy col=c row=r2
-node k8s "쿠버네티스" icon=org col=d row=r1
-node srv "일반 서버" icon=server col=d row=r2
-node mac "개인 맥" icon=screen col=d row=r3
-node base "함께 올리는 것" "봇, PostgreSQL, Temporal" icon=storage col=a row=r2
-zone d "bot-deploy" kind=ours : ver check helm comp base
-ver -> check k=rule
-base -> check
-check -> helm k=ctrl
-check -> comp k=ctrl
-helm -> k8s k=ctrl
-comp -> srv k=ctrl
-comp -> mac k=ctrl
-legend line ctrl "배포"
-legend line data "구성"
-legend line rule "참고"
+cols a b c
+rows r1 r2 r3 r4
+node bots "봇 서비스" "배포 대상 추가 전" icon=server col=a row=r1 st=plan
+node helm "Helm" "DB, Temporal, 관측" icon=deploy col=b row=r1
+node k8s "쿠버네티스" icon=org col=c row=r1
+node ver "버전 표" "이미지와 차트 고정" icon=contract col=a row=r2
+node check "일치 검사" "CI, 환경별 차이" icon=quality col=b row=r2
+node comp "Docker Compose" "DB, Temporal, 관측" icon=deploy col=b row=r3
+node srv "일반 서버" icon=server col=c row=r3
+node mac "개인 맥" icon=screen col=c row=r4
+zone d "bot-deploy" kind=ours : ver check helm comp
+bots -> helm k=ctrl
+ver -> check
+helm -> check "대조" k=rule
+comp -> check "대조" k=rule
+helm -> k8s "배포"
+comp -> srv "배포"
+comp -> mac
+legend line data "흐름"
+legend line rule "검사"
+legend line ctrl "만드는 중"
+legend st plan "만드는 중"
 ```
 
 </details>
