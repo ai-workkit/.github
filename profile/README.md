@@ -237,9 +237,9 @@ legend line rule "읽기와 쓰기"
 - **불편했던 일**
   - 「이 배포에 어떤 PR이 들어갔고 누가 승인했나」에 답하려면 GitHub, 배포 도구, 메신저를 차례로 뒤져야 함
   - 저장소마다 같은 대상을 다른 이름으로 부름
-- **쓰는 곳:** 멈춘 일감 찾기, 장애와 관련된 배포와 PR 추적, 봇이 답의 근거를 찾을 때
+- **쓰는 곳:** 멈춘 일감 찾기. 장애와 관련된 배포와 PR 추적, 봇의 근거 조회는 만드는 중
 - **자동으로 하는 일**
-  - GitHub와 봇 기록에서 같은 대상을 찾아 하나로 묶음
+  - GitHub, Jira, 알림에서 같은 대상을 찾아 하나로 묶음
   - 객체 24종과 그 관계를 YAML 정의대로 검사
   - 봇이 할 수 있는 동작의 이름과 승인 조건을 한곳에서 관리
 - **달라지는 점**
@@ -284,7 +284,7 @@ legend line rule "조회"
 
 ### llm-wiki
 
-[저장소](https://github.com/ai-workkit/llm-wiki) · 에이전트가 배운 것을 쌓고 사람이 고른 규칙만 다음 작업에 넣는 위키
+[저장소](https://github.com/ai-workkit/llm-wiki) · 에이전트가 배운 것을 쌓고 사람이 고른 규칙과 지난 실행 기록을 다음 작업에 넣는 위키
 
 - **불편했던 일**
   - 새 대화를 열 때마다 AI에게 같은 설명을 되풀이함
@@ -344,7 +344,7 @@ legend line rule "검사"
   - 규칙 코드가 파일 내용과 테스트 기록을 대조해 등급을 정함
   - 병합 14일, 30일, 90일 뒤 되돌림과 후속 수정을 보고 다시 채점
 - **달라지는 점**
-  - 검토자는 근거가 확인된 지적부터 읽음
+  - PR 작성자는 근거가 확인된 지적만 읽음. PR 댓글 게시는 설정으로 켬
   - 프롬프트와 모델 교체를 정답 PR 세트의 결과로 정함
 - **남은 일:** 실제 모델 연결 전. 다시 채점은 손으로 실행
 
@@ -412,7 +412,7 @@ node run "기대값 실행" "Hurl" icon=quality col=c row=r1
 node merged "병합된 PR" "GitHub" icon=org col=a row=r2
 node rep "보고와 배포 노트" "PR 번호로 근거" icon=file col=b row=r2
 node comp "버전 비교" "따로 실행" icon=clean col=c row=r2
-node appr "bot-approval" "승격 승인" icon=approve col=b row=r3
+node appr "ontology" "접수 뒤 bot-approval" icon=graph col=b row=r3
 zone d "deploy-check" kind=ours : expect job run comp rep
 push -> job k=ctrl
 expect -> run
@@ -516,7 +516,7 @@ node board "후보 화면" "읽기 전용" icon=screen col=b row=r2
 node ev "근거" "Tempo의 느린 구간" icon=graph col=c row=r2
 node access "접근 기록" "게이트웨이" icon=gateway col=a row=r3
 node block "공격 탐지" "5분 단위" icon=alarm col=b row=r3
-node appr "bot-approval" "이슈, 차단 승인" icon=approve col=c row=r3
+node appr "ontology" "접수 뒤 bot-approval" icon=graph col=c row=r3
 zone o "ops-board" kind=ours : sketch rule board ev block
 span -> sketch
 sketch -> rule
@@ -696,7 +696,7 @@ legend line ctrl "만드는 중"
 
 ### bot-guard
 
-[저장소](https://github.com/ai-workkit/bot-guard) · 승인된 일만 실행하는 Rust 실행기. 변경 토큰을 가진 유일한 저장소
+[저장소](https://github.com/ai-workkit/bot-guard) · 승인된 일만 실행하는 Rust 실행기. 이슈 생성, 배포 승격 같은 변경의 토큰은 이 저장소만 씀
 
 - **불편했던 일**
   - 봇마다 변경 토큰을 나눠 주면 하나만 뚫려도 피해가 커짐
@@ -746,7 +746,7 @@ legend line ctrl "만드는 중"
 
 ### bot-record
 
-[저장소](https://github.com/ai-workkit/bot-record) · 모든 봇의 실행을 같은 형식으로 남기고 다시 채점하는 기록 저장소
+[저장소](https://github.com/ai-workkit/bot-record) · 봇의 실행을 같은 형식으로 남기고 다시 채점하는 기록 저장소
 
 - **불편했던 일**
   - 봇이 쓸모 있는지를 느낌으로 판단하게 됨
@@ -798,7 +798,7 @@ legend st plan "만드는 중"
 
 ### bot-deploy
 
-[저장소](https://github.com/ai-workkit/bot-deploy) · 봇 플랫폼을 쿠버네티스, 일반 서버, 개인 맥에 올리는 배포 저장소
+[저장소](https://github.com/ai-workkit/bot-deploy) · 봇이 쓸 DB, Temporal, 관측 도구를 쿠버네티스, 일반 서버, 개인 맥에 올리는 배포 저장소
 
 - **불편했던 일**
   - 환경마다 설치 방법이 다르면 개인 맥에서 되던 봇이 서버에서 멈춤
