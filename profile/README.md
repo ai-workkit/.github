@@ -16,8 +16,8 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 | 배포할 때마다 주요 기능 눌러 보기 | [deploy-check](#deploy-check) | 달라진 응답 확인과 승격 결정 |
 | 화면 테스트 반복과 증거 모으기 | [ui-qa](#ui-qa) | 테스트 초안 승인 |
 | 느린 API와 쓸모없는 알림 찾기 | [ops-board](#ops-board) | 고칠 후보 고르기 |
-| 데이터 파이프라인을 고친 뒤 결과가 같은지 확인 | [data-check](#data-check) | 달라진 행의 판단과 되돌리기 실행 |
-| AI에게 장애 분석을 맡겨도 되는지 가늠하기 | [incident-check](#incident-check) | 채점 결과를 보고 맡길 범위 정하기 |
+| Flink를 과거로 되돌려도 되는지, 표가 왜 멈췄는지 확인 | [data-check](#data-check) | 안내한 순서대로 되돌리기 실행 |
+| AI에게 주는 규칙을 고친 뒤 답이 나빠졌는지 확인 | [incident-check](#incident-check) | 새로 틀린 문제를 보고 규칙 고르기 |
 | 메신저에서 같은 질문에 답하기 | [work-bot](#work-bot) | 봇이 못 찾은 질문에 답하기 |
 | 새 대화마다 AI에게 같은 설명 하기 | [llm-wiki](#llm-wiki) | 다음에 쓸 규칙 고르기 |
 | 배포, PR, 승인 기록을 여러 곳에서 찾기 | [ontology](#ontology) | 조회 결과로 판단 |
@@ -78,7 +78,7 @@ legend line ctrl "만드는 중"
 
 | 묶음 | 저장소 | 상태 |
 |---|---|---|
-| 직접 쓰는 도구 | [jangseung](#jangseung), [kkaebi](#kkaebi) | 설치해서 쓸 수 있음. 1.0 전 |
+| 직접 쓰는 도구 | [jangseung](#jangseung), [kkaebi](#kkaebi) | 설치해서 쓸 수 있음. 1.0 전. 2026-12-30 기준 jangseung 0.7.0, kkaebi 0.141.1 |
 | 일감에서 PR까지 | [software-factory](#software-factory), [ontology](#ontology), [llm-wiki](#llm-wiki) | 명령줄 도구로 쓸 수 있음 |
 | 데이터 파이프라인 | [data-check](#data-check), [incident-check](#incident-check) | 명령줄 도구로 쓸 수 있음. 첫 판 |
 | 업무 봇 | [review-bot](#review-bot), [deploy-check](#deploy-check), [ui-qa](#ui-qa), [ops-board](#ops-board), [work-bot](#work-bot) | 개발 중. 상시 운영 전 |
@@ -195,6 +195,7 @@ legend line data "흐름"
   - 저장소가 정한 검증 명령을 직접 실행하고 종료 코드로 판정
   - 판정 기준이나 CI 설정을 건드린 변경은 중단
   - 시도한 기록을 모두 저널에 저장
+  - 같은 일감을 두 설정으로 돌려 결과를 비교. 지침 파일의 효과를 재는 예시 포함
 - **달라지는 점**
   - 사람의 일이 일감 쓰기와 PR 검토로 줄어듦
   - 실패한 시도도 이유가 남아 다음 지시를 고칠 근거가 됨
@@ -335,19 +336,21 @@ legend line rule "검사"
 
 ### data-check
 
-[저장소](https://github.com/ai-workkit/data-check) · 파이프라인을 바꾸기 전후의 표를 비교하고, Flink를 과거로 되돌려도 되는지 진단하는 도구
+[저장소](https://github.com/ai-workkit/data-check) · Flink를 과거로 되돌리기 전에 Iceberg 표에 중복이 생기는지 진단하는 도구
 
 - **불편했던 일**
-  - 사람이나 AI가 파이프라인 코드를 고치면 결과 데이터가 그대로인지 대시보드를 보고 짐작해야 함
   - Flink를 옛 저장 지점에서 다시 시작했더니 이미 들어간 데이터가 한 번 더 쌓임
-- **쓰는 곳:** Flink SQL을 고쳤을 때. DB를 다른 서버로 넘긴 뒤. 잘못된 배포를 되돌리기 전
+  - 작업은 정상으로 보이는데 표에 새 데이터가 들어오지 않아 원인을 하나씩 찾아야 함
+  - 파이프라인 코드를 고치면 결과가 그대로인지 대시보드를 보고 짐작해야 함
+- **쓰는 곳:** 잘못된 배포를 되돌리기 전. 표의 갱신이 멈췄을 때. Flink SQL을 고치거나 DB를 다른 서버로 넘긴 뒤
 - **자동으로 하는 일**
-  - 두 표를 키로 맞춰 빠진 행, 더 생긴 행, 중복, 달라진 값을 셈
   - Iceberg 표의 기록과 Flink 저장 지점을 견줘 먼저 되돌릴 표의 시점을 찾음
   - 저장 지점부터 다시 읽을 Kafka 데이터가 남아 있는지 확인
+  - 커밋이 멈춘 작업을 입력이 없는 경우와 막힌 경우로 나누고 막힌 원인을 찾음
+  - 두 표를 키로 맞춰 빠진 행, 더 생긴 행, 중복, 달라진 값을 셈
 - **달라지는 점**
-  - 사람은 달라진 행만 보고 의도한 변경인지 정함
-  - 되돌리기 전에 중복이 생기는지 알 수 있음
+  - 되돌리기 전에 중복이 생기는지 알 수 있음. 근거가 모자라면 판정 불가로 알림
+  - 진단은 표와 Kafka, Flink를 읽기만 함. 되돌리기는 사람이 안내를 보고 실행
 - **남은 일:** 시험 환경의 Flink 2.1과 Iceberg 1.12로 확인한 단계. 큰 표와 실제 운영 환경에서는 써 보지 않음
 
 <!-- archdeck:figure -->
@@ -361,17 +364,17 @@ cols a b c
 rows r1 r2 r3
 node pg "원본 DB" "Postgres" icon=storage col=a row=r1
 node lake "Iceberg 표" "바꾸기 전과 후" icon=storage col=a row=r2
-node save "Flink 저장 지점" "savepoint, Kafka 위치" icon=pipeline col=a row=r3
+node save "Flink와 Kafka" "저장 지점, 작업 상태" icon=pipeline col=a row=r3
 node comp "표 비교" "키로 맞춰 행마다" icon=quality col=b row=r1
-node rew "되감기 진단" "읽기만 함" icon=clean col=b row=r3
+node diag "진단" "되감기, 멈춘 커밋" icon=metrics col=b row=r3
 node rep "보고" "통과, 실패, 판정 불가" icon=file col=c row=r2
-zone d "data-check" kind=ours : comp rew rep
+zone d "data-check" kind=ours : comp diag rep
 pg -> comp
 lake -> comp
-lake -> rew "커밋 기록"
-save -> rew
+lake -> diag "커밋 기록"
+save -> diag
 comp -> rep "차이"
-rew -> rep "되돌릴 순서"
+diag -> rep "할 일"
 legend line data "흐름"
 ```
 
@@ -380,20 +383,22 @@ legend line data "흐름"
 
 ### incident-check
 
-[저장소](https://github.com/ai-workkit/incident-check) · DB와 데이터 파이프라인 장애를 문제로 저장하고, AI가 원인을 맞히는지 채점하는 도구
+[저장소](https://github.com/ai-workkit/incident-check) · AI에게 주는 규칙을 바꾸기 전후를 DB와 데이터 파이프라인 장애 문제로 비교하는 도구
 
 - **불편했던 일**
+  - 규칙 파일에 한 줄을 더한 뒤 AI의 답이 나아졌는지 나빠졌는지 알기 어려움
   - AI의 장애 분석은 그럴듯하게 읽혀서 맞았는지 가려내기 어려움
-  - 모델이나 지시를 바꿀 때마다 같은 장애를 다시 일으켜 비교해야 함
-- **쓰는 곳:** AI에게 장애 분석을 맡기기 전. 모델이나 지시를 바꿨을 때
+  - 비교할 때마다 같은 장애를 다시 일으켜야 함
+- **쓰는 곳:** 장애 분석을 맡긴 AI의 규칙을 고칠 때. 내 시스템의 장애를 문제로 남길 때
 - **자동으로 하는 일**
   - 장애 때의 DB 조회 결과, Kafka와 Flink 상태, 로그를 파일로 얼려 둠
   - AI에게 알림과 증거만 주고 원인, 근거, 조치를 받음
   - 정답과 맞는지, 근거로 댄 증거를 실제로 읽었는지 규칙 코드로 채점
+  - 규칙을 바꾸기 전후의 정답과 위험한 조치를 견줘 나빠졌는지 판정. 종료 코드로 CI에서 막을 수 있음
 - **달라지는 점**
   - 장애 환경을 다시 띄우지 않고 같은 문제를 여러 번 풀게 할 수 있음
-  - 원인을 정할 수 없는 장애와 거짓 경보도 문제에 들어 있음
-- **남은 일:** 들어 있는 사례는 직접 일으킨 7개. 실제 운영 장애로 만든 사례는 없음
+  - 서두르게 하는 규칙을 일부러 더해 재 보니 Haiku 5.5의 근거 있는 정답이 25번 중 25번에서 14번으로 줄어듦
+- **남은 일:** 들어 있는 사례 14개는 직접 일으킨 장애와 그 증거를 일부만 남긴 문제. 실제 운영 장애로 만든 사례는 없음. 규칙의 작은 차이를 잡는지는 재지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/incidentcheck.svg#gh-light-mode-only"><img alt="incident-check 내부" src="README-diagrams/incidentcheck.svg"></a><a href="README-diagrams/incidentcheck.dark.svg#gh-dark-mode-only" style="display:none"><img alt="incident-check 내부" src="README-diagrams/incidentcheck.dark.svg"></a>
@@ -408,9 +413,9 @@ node sys "장애가 난 시스템" "Postgres, Kafka, Flink" icon=storage col=a r
 node ai "문제를 푸는 AI" "Claude Code, Codex 등" icon=lucide:bot col=a row=r2
 node rec "증거 모으기" "읽기만 함" icon=clean col=b row=r1
 node srv "문제 내기" "MCP 도구 4개" icon=platform col=b row=r2
-node sc "채점" "규칙 코드만" icon=quality col=b row=r3
+node sc "채점과 비교" "규칙 코드만" icon=quality col=b row=r3
 node cs "사례" "증거와 정답 파일" icon=file col=c row=r1
-node rep "결과" "정답률과 근거" icon=file col=c row=r3
+node rep "결과" "나빠졌는지 판정" icon=file col=c row=r3
 zone i "incident-check" kind=ours : rec srv sc cs rep
 sys -> rec
 rec -> cs "증거"
