@@ -11,6 +11,7 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 | 지금 불편한 일 | 맡는 저장소 | 사람에게 남는 일 |
 |---|---|---|
 | AI가 끝났다고 한 코드를 다시 확인 | [jangseung](#jangseung) | 통과한 변경 검토 |
+| 동료에게 묻고 기다렸다가 답을 AI에게 옮겨 적기 | [ask-teammate](#ask-teammate) | 답의 근거 줄 확인 |
 | 이슈마다 지시, 테스트, PR 작성을 이어 주기 | [software-factory](#software-factory) | 일감 쓰기와 PR 병합 |
 | AI 리뷰에서 틀린 지적 걸러 내기 | [review-bot](#review-bot) | 근거가 확인된 지적 판단 |
 | 배포할 때마다 주요 기능 눌러 보기 | [deploy-check](#deploy-check) | 달라진 응답 확인과 승격 결정 |
@@ -27,7 +28,7 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 - 개발 일은 jangseung과 software-factory가 담당
 - 리뷰, 배포 확인, 문의 같은 반복 업무는 봇 다섯이 담당
 - 봇의 실행, 승인, 기록, 배포는 공용 저장소 다섯이 처리하도록 만드는 중
-- data-check와 incident-check는 다른 저장소와 연결 없이 혼자 쓰는 도구
+- ask-teammate, data-check, incident-check는 다른 저장소와 연결 없이 혼자 쓰는 도구
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/overview.svg#gh-light-mode-only"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.svg"></a><a href="README-diagrams/overview.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.dark.svg"></a>
@@ -79,6 +80,7 @@ legend line ctrl "만드는 중"
 | 묶음 | 저장소 | 상태 |
 |---|---|---|
 | 직접 쓰는 도구 | [jangseung](#jangseung), [kkaebi](#kkaebi) | 설치해서 쓸 수 있음. 1.0 전. 2026-12-30 기준 jangseung 0.7.0, kkaebi 0.141.1 |
+| 동료에게 묻기 | [ask-teammate](#ask-teammate) | 개발 중. 내 저장소와 내 기록으로 답하는 명령까지 쓸 수 있음 |
 | 일감에서 PR까지 | [software-factory](#software-factory), [ontology](#ontology), [llm-wiki](#llm-wiki) | 명령줄 도구로 쓸 수 있음 |
 | 데이터 파이프라인 | [data-check](#data-check), [incident-check](#incident-check) | 명령줄 도구로 쓸 수 있음. 첫 판 |
 | 업무 봇 | [review-bot](#review-bot), [deploy-check](#deploy-check), [ui-qa](#ui-qa), [ops-board](#ops-board), [work-bot](#work-bot) | 개발 중. 상시 운영 전 |
@@ -174,6 +176,55 @@ script -> app "조종"
 app -> term "입력, 상태" end=both
 term -> prog "입출력" end=both
 app -> draw "화면"
+legend line data "흐름"
+```
+
+</details>
+<!-- /archdeck:figure -->
+
+### ask-teammate
+
+[저장소](https://github.com/ai-workkit/ask-teammate) · 동료에게 묻기 전에 저장소와 지난 AI 대화에서 근거가 붙은 답을 찾는 도구
+
+- **불편했던 일**
+  - AI가 일하다 모르는 것을 만나면 동료에게 묻고 기다렸다가 답을 AI에게 옮겨 적음
+  - 전에 들은 답이나 문서가 지금 코드에서도 맞는지 확인하는 사람이 없음
+- **쓰는 곳:** 처음 보는 코드의 규칙이나 까닭을 물을 때. 문서와 답의 근거가 낡았는지 볼 때
+- **자동으로 하는 일**
+  - 질문의 낱말로 저장소를 찾고 관련 줄만 AI에게 보내 답을 받음
+  - 원하면 이 저장소에서 나눈 내 Claude Code와 Codex 대화도 찾음
+  - 답마다 근거 파일과 줄을 붙이고 저장소에 없는 근거를 댄 문장은 뺌
+  - 근거가 그 뒤 바뀌었는지 AI 없이 git 이력으로 판정
+- **달라지는 점**
+  - 코드에 답이 있는 질문은 동료를 부르기 전에 풀 수 있음
+  - 비밀값과 전자우편, 전화번호를 가린 뒤 AI에게 보냄. 가림이 놓치는 모양은 문서에 적어 둠
+- **남은 일:** 동료의 AI에게 묻기, 서버와 로그인, 같은 코드를 고칠 때의 알림은 아직 없음. 실제 팀에서 써 보지 않음
+
+<!-- archdeck:figure -->
+<a href="README-diagrams/askteammate.svg#gh-light-mode-only"><img alt="ask-teammate 내부" src="README-diagrams/askteammate.svg"></a><a href="README-diagrams/askteammate.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ask-teammate 내부" src="README-diagrams/askteammate.dark.svg"></a>
+
+<details><summary>dg</summary>
+
+```dg
+fig askteammate "ask-teammate 내부" box=row
+cols a b c
+rows r1 r2 r3 r4
+node user "사람" "질문" icon=person col=b row=r1
+node repo "내 저장소" "코드, git 이력" icon=storage col=a row=r2
+node rec "내 AI 대화" "허락할 때만 읽음" icon=file col=a row=r3
+node find "1. 찾기" "관련 줄과 말" icon=clean col=b row=r2
+node mask "2. 가림" "비밀값, 연락처" icon=key col=c row=r2
+node ai "3. 답하는 AI" "도구 없이 글만" icon=lucide:bot col=c row=r3
+node check "4. 근거 확인" "규칙 코드만" icon=quality col=b row=r3
+node ans "답" "파일과 줄 번호" icon=contract col=b row=r4
+zone z "ask-teammate" kind=ours : find mask check
+user -> find "질문"
+repo -> find
+rec -> find
+find -> mask "조각"
+mask -> ai "가린 조각"
+ai -> check "문장과 근거"
+check -> ans "근거가 있는 문장"
 legend line data "흐름"
 ```
 
