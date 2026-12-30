@@ -17,6 +17,7 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 | 화면 테스트 반복과 증거 모으기 | [ui-qa](#ui-qa) | 테스트 초안 승인 |
 | 느린 API와 쓸모없는 알림 찾기 | [ops-board](#ops-board) | 고칠 후보 고르기 |
 | 데이터 파이프라인을 고친 뒤 결과가 같은지 확인 | [data-check](#data-check) | 달라진 행의 판단과 되돌리기 실행 |
+| AI에게 장애 분석을 맡겨도 되는지 가늠하기 | [incident-check](#incident-check) | 채점 결과를 보고 맡길 범위 정하기 |
 | 메신저에서 같은 질문에 답하기 | [work-bot](#work-bot) | 봇이 못 찾은 질문에 답하기 |
 | 새 대화마다 AI에게 같은 설명 하기 | [llm-wiki](#llm-wiki) | 다음에 쓸 규칙 고르기 |
 | 배포, PR, 승인 기록을 여러 곳에서 찾기 | [ontology](#ontology) | 조회 결과로 판단 |
@@ -26,7 +27,7 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 - 개발 일은 jangseung과 software-factory가 담당
 - 리뷰, 배포 확인, 문의 같은 반복 업무는 봇 다섯이 담당
 - 봇의 실행, 승인, 기록, 배포는 공용 저장소 다섯이 처리하도록 만드는 중
-- data-check는 다른 저장소와 연결 없이 혼자 쓰는 도구
+- data-check와 incident-check는 다른 저장소와 연결 없이 혼자 쓰는 도구
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/overview.svg#gh-light-mode-only"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.svg"></a><a href="README-diagrams/overview.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.dark.svg"></a>
@@ -79,7 +80,7 @@ legend line ctrl "만드는 중"
 |---|---|---|
 | 직접 쓰는 도구 | [jangseung](#jangseung), [kkaebi](#kkaebi) | 설치해서 쓸 수 있음. 1.0 전 |
 | 일감에서 PR까지 | [software-factory](#software-factory), [ontology](#ontology), [llm-wiki](#llm-wiki) | 명령줄 도구로 쓸 수 있음 |
-| 데이터 파이프라인 | [data-check](#data-check) | 명령줄 도구로 쓸 수 있음. 첫 판 |
+| 데이터 파이프라인 | [data-check](#data-check), [incident-check](#incident-check) | 명령줄 도구로 쓸 수 있음. 첫 판 |
 | 업무 봇 | [review-bot](#review-bot), [deploy-check](#deploy-check), [ui-qa](#ui-qa), [ops-board](#ops-board), [work-bot](#work-bot) | 개발 중. 상시 운영 전 |
 | 봇 공용 기반 | [bot-runtime](#bot-runtime), [bot-approval](#bot-approval), [bot-guard](#bot-guard), [bot-record](#bot-record), [bot-deploy](#bot-deploy) | 개발 중. 상시 운영 전 |
 
@@ -371,6 +372,54 @@ lake -> rew "커밋 기록"
 save -> rew
 comp -> rep "차이"
 rew -> rep "되돌릴 순서"
+legend line data "흐름"
+```
+
+</details>
+<!-- /archdeck:figure -->
+
+### incident-check
+
+[저장소](https://github.com/ai-workkit/incident-check) · DB와 데이터 파이프라인 장애를 문제로 저장하고, AI가 원인을 맞히는지 채점하는 도구
+
+- **불편했던 일**
+  - AI의 장애 분석은 그럴듯하게 읽혀서 맞았는지 가려내기 어려움
+  - 모델이나 지시를 바꿀 때마다 같은 장애를 다시 일으켜 비교해야 함
+- **쓰는 곳:** AI에게 장애 분석을 맡기기 전. 모델이나 지시를 바꿨을 때
+- **자동으로 하는 일**
+  - 장애 때의 DB 조회 결과, Kafka와 Flink 상태, 로그를 파일로 얼려 둠
+  - AI에게 알림과 증거만 주고 원인, 근거, 조치를 받음
+  - 정답과 맞는지, 근거로 댄 증거를 실제로 읽었는지 규칙 코드로 채점
+- **달라지는 점**
+  - 장애 환경을 다시 띄우지 않고 같은 문제를 여러 번 풀게 할 수 있음
+  - 원인을 정할 수 없는 장애와 거짓 경보도 문제에 들어 있음
+- **남은 일:** 들어 있는 사례는 직접 일으킨 7개. 실제 운영 장애로 만든 사례는 없음
+
+<!-- archdeck:figure -->
+<a href="README-diagrams/incidentcheck.svg#gh-light-mode-only"><img alt="incident-check 내부" src="README-diagrams/incidentcheck.svg"></a><a href="README-diagrams/incidentcheck.dark.svg#gh-dark-mode-only" style="display:none"><img alt="incident-check 내부" src="README-diagrams/incidentcheck.dark.svg"></a>
+
+<details><summary>dg</summary>
+
+```dg
+fig incidentcheck "incident-check 내부" box=row
+cols a b c
+rows r1 r2 r3
+node sys "장애가 난 시스템" "Postgres, Kafka, Flink" icon=storage col=a row=r1
+node ai "문제를 푸는 AI" "Claude Code, Codex 등" icon=lucide:bot col=a row=r2
+node rec "증거 모으기" "읽기만 함" icon=clean col=b row=r1
+node srv "문제 내기" "MCP 도구 4개" icon=platform col=b row=r2
+node sc "채점" "규칙 코드만" icon=quality col=b row=r3
+node cs "사례" "증거와 정답 파일" icon=file col=c row=r1
+node rep "결과" "정답률과 근거" icon=file col=c row=r3
+zone i "incident-check" kind=ours : rec srv sc cs rep
+sys -> rec
+rec -> cs "증거"
+cs -> srv "증거만"
+srv -> ai "증거"
+ai -> srv "답"
+srv -> sc "호출 기록"
+cs -> sc "정답"
+sc -> rep
 legend line data "흐름"
 ```
 
