@@ -16,6 +16,7 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 | 배포할 때마다 주요 기능 눌러 보기 | [deploy-check](#deploy-check) | 달라진 응답 확인과 승격 결정 |
 | 화면 테스트 반복과 증거 모으기 | [ui-qa](#ui-qa) | 테스트 초안 승인 |
 | 느린 API와 쓸모없는 알림 찾기 | [ops-board](#ops-board) | 고칠 후보 고르기 |
+| 데이터 파이프라인을 고친 뒤 결과가 같은지 확인 | [data-check](#data-check) | 달라진 행의 판단과 되돌리기 실행 |
 | 메신저에서 같은 질문에 답하기 | [work-bot](#work-bot) | 봇이 못 찾은 질문에 답하기 |
 | 새 대화마다 AI에게 같은 설명 하기 | [llm-wiki](#llm-wiki) | 다음에 쓸 규칙 고르기 |
 | 배포, PR, 승인 기록을 여러 곳에서 찾기 | [ontology](#ontology) | 조회 결과로 판단 |
@@ -25,6 +26,7 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 - 개발 일은 jangseung과 software-factory가 담당
 - 리뷰, 배포 확인, 문의 같은 반복 업무는 봇 다섯이 담당
 - 봇의 실행, 승인, 기록, 배포는 공용 저장소 다섯이 처리하도록 만드는 중
+- data-check는 다른 저장소와 연결 없이 혼자 쓰는 도구
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/overview.svg#gh-light-mode-only"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.svg"></a><a href="README-diagrams/overview.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.dark.svg"></a>
@@ -77,6 +79,7 @@ legend line ctrl "만드는 중"
 |---|---|---|
 | 직접 쓰는 도구 | [jangseung](#jangseung), [kkaebi](#kkaebi) | 설치해서 쓸 수 있음. 1.0 전 |
 | 일감에서 PR까지 | [software-factory](#software-factory), [ontology](#ontology), [llm-wiki](#llm-wiki) | 명령줄 도구로 쓸 수 있음 |
+| 데이터 파이프라인 | [data-check](#data-check) | 명령줄 도구로 쓸 수 있음. 첫 판 |
 | 업무 봇 | [review-bot](#review-bot), [deploy-check](#deploy-check), [ui-qa](#ui-qa), [ops-board](#ops-board), [work-bot](#work-bot) | 개발 중. 상시 운영 전 |
 | 봇 공용 기반 | [bot-runtime](#bot-runtime), [bot-approval](#bot-approval), [bot-guard](#bot-guard), [bot-record](#bot-record), [bot-deploy](#bot-deploy) | 개발 중. 상시 운영 전 |
 
@@ -322,6 +325,53 @@ obs -> norm "사람 승인"
 norm -> next "문맥"
 legend line data "내용"
 legend line rule "검사"
+```
+
+</details>
+<!-- /archdeck:figure -->
+
+## 데이터 파이프라인
+
+### data-check
+
+[저장소](https://github.com/ai-workkit/data-check) · 파이프라인을 바꾸기 전후의 표를 비교하고, Flink를 과거로 되돌려도 되는지 진단하는 도구
+
+- **불편했던 일**
+  - 사람이나 AI가 파이프라인 코드를 고치면 결과 데이터가 그대로인지 대시보드를 보고 짐작해야 함
+  - Flink를 옛 저장 지점에서 다시 시작했더니 이미 들어간 데이터가 한 번 더 쌓임
+- **쓰는 곳:** Flink SQL을 고쳤을 때. DB를 다른 서버로 넘긴 뒤. 잘못된 배포를 되돌리기 전
+- **자동으로 하는 일**
+  - 두 표를 키로 맞춰 빠진 행, 더 생긴 행, 중복, 달라진 값을 셈
+  - Iceberg 표의 기록과 Flink 저장 지점을 견줘 먼저 되돌릴 표의 시점을 찾음
+  - 저장 지점부터 다시 읽을 Kafka 데이터가 남아 있는지 확인
+- **달라지는 점**
+  - 사람은 달라진 행만 보고 의도한 변경인지 정함
+  - 되돌리기 전에 중복이 생기는지 알 수 있음
+- **남은 일:** 시험 환경의 Flink 2.1과 Iceberg 1.12로 확인한 단계. 큰 표와 실제 운영 환경에서는 써 보지 않음
+
+<!-- archdeck:figure -->
+<a href="README-diagrams/datacheck.svg#gh-light-mode-only"><img alt="data-check 내부" src="README-diagrams/datacheck.svg"></a><a href="README-diagrams/datacheck.dark.svg#gh-dark-mode-only" style="display:none"><img alt="data-check 내부" src="README-diagrams/datacheck.dark.svg"></a>
+
+<details><summary>dg</summary>
+
+```dg
+fig datacheck "data-check 내부" box=row
+cols a b c
+rows r1 r2 r3
+node pg "원본 DB" "Postgres" icon=storage col=a row=r1
+node lake "Iceberg 표" "바꾸기 전과 후" icon=storage col=a row=r2
+node save "Flink 저장 지점" "savepoint, Kafka 위치" icon=pipeline col=a row=r3
+node comp "표 비교" "키로 맞춰 행마다" icon=quality col=b row=r1
+node rew "되감기 진단" "읽기만 함" icon=clean col=b row=r3
+node rep "보고" "통과, 실패, 판정 불가" icon=file col=c row=r2
+zone d "data-check" kind=ours : comp rew rep
+pg -> comp
+lake -> comp
+lake -> rew "커밋 기록"
+save -> rew
+comp -> rep "차이"
+rew -> rep "되돌릴 순서"
+legend line data "흐름"
 ```
 
 </details>
