@@ -61,7 +61,7 @@ factory -> ontology "저널 조회" k=rule
 ontology -> guard "동작 정의"
 event -> runtime "이벤트" k=ctrl
 runtime -> bots "작업" k=ctrl
-bots -> ontology "제안" k=ctrl
+runtime -> ontology "제안" k=ctrl
 ontology -> approval "접수" k=ctrl
 approval -> guard "승인 문서" k=ctrl
 runtime -> approval "승인 버튼" k=ctrl
@@ -74,6 +74,117 @@ legend line ctrl "운영 전"
 
 </details>
 <!-- /archdeck:figure -->
+
+## 쓰는 기술
+
+- 봇과 공용 저장소는 대부분 Go로 만듦. 변경을 실행하는 bot-guard와 kkaebi, ask-teammate는 Rust, 데이터 도구는 Python
+- 봇 플랫폼의 DB, 작업 큐, 관측 도구는 bot-deploy로 직접 설치
+- 봇 플랫폼 그림의 실선은 테스트 환경에서 확인한 연결, 점선은 코드는 있고 운영에 잇지 않은 연결
+
+<!-- archdeck:figure -->
+<a href="README-diagrams/techplatform.svg#gh-light-mode-only"><img alt="봇 플랫폼의 기술" src="README-diagrams/techplatform.svg"></a><a href="README-diagrams/techplatform.dark.svg#gh-dark-mode-only" style="display:none"><img alt="봇 플랫폼의 기술" src="README-diagrams/techplatform.dark.svg"></a>
+
+<details><summary>dg</summary>
+
+```dg
+fig techplatform "봇 플랫폼의 기술" box=row
+cols a b c d
+rows r1 r2 r3 r4
+node ev "Slack · GitHub · Jira" "이벤트와 버튼" icon=org col=a row=r1
+node model "Claude" "Anthropic Go SDK" icon=model col=b row=r1
+node bots "업무 봇 다섯" "Go, ui-qa는 Playwright" icon=quality col=c row=r1
+node guard "bot-guard" "Rust, MCP, SQLite" icon=key col=d row=r1
+node runtime "bot-runtime" "Go, Temporal SDK" icon=server col=a row=r2
+node onto "ontology" "Go, HTTP API" icon=graph col=b row=r2
+node approval "bot-approval" "Go, Ed25519 서명" icon=approve col=c row=r2
+node record "bot-record" "Go, OpenTelemetry" icon=metrics col=d row=r2
+node temporal "Temporal" "끊긴 실행 잇기" icon=topic col=a row=r3
+node pg "PostgreSQL 18" "CloudNativePG, PgBouncer" icon=storage col=b row=r3
+node os "OpenSearch" "감사 로그" icon=storage col=c row=r3
+node otel "OTel Collector" "OTLP 수집" icon=pipeline col=d row=r3
+node deploy "설치" "Helm, Argo CD, Compose" icon=deploy col=a row=r4
+node s3 "S3 호환 저장소" "SeaweedFS" icon=storage col=b row=r4
+node prom "Prometheus" "Alertmanager 경보" icon=alarm col=c row=r4
+node lf "Langfuse" "ClickHouse, Valkey" icon=metrics col=d row=r4
+zone base "bot-deploy" kind=ours : temporal pg s3 otel os deploy prom lf
+ev -> runtime "HTTP, WebSocket" k=ctrl
+runtime -> model "HTTPS" k=ctrl
+runtime -> bots "작업" k=ctrl
+runtime -> temporal "gRPC"
+runtime -> pg "SQL"
+runtime -> onto "제안" k=ctrl
+onto -> pg "SQL"
+onto -> approval "접수" k=ctrl
+approval -> pg "SQL"
+approval -> guard "승인 문서" k=ctrl
+record -> otel "OTLP"
+otel -> lf "trace"
+pg -> s3 "백업"
+pg -> os "pgAudit"
+legend line data "테스트 환경에서 확인"
+legend line ctrl "운영 전"
+```
+
+</details>
+<!-- /archdeck:figure -->
+
+<!-- archdeck:figure -->
+<a href="README-diagrams/techtools.svg#gh-light-mode-only"><img alt="개발 도구의 기술" src="README-diagrams/techtools.svg"></a><a href="README-diagrams/techtools.dark.svg#gh-dark-mode-only" style="display:none"><img alt="개발 도구의 기술" src="README-diagrams/techtools.dark.svg"></a>
+
+<details><summary>dg</summary>
+
+```dg
+fig techtools "개발 도구의 기술" box=row
+cols a b c d
+rows r1 r2 r3
+node kkaebi "kkaebi" "Rust, wgpu" icon=screen col=a row=r1
+node jang "jangseung" "TypeScript, Rust" icon=platform col=b row=r1
+node cli "AI 코딩 CLI" "Claude Code, Codex" icon=lucide:bot col=c row=r1
+node box "Docker 샌드박스" "세션마다 따로" icon=approve col=d row=r1
+node wiki "llm-wiki" "Python, Markdown" icon=standard col=a row=r2
+node factory "software-factory" "Go, Rust, SQLite" icon=pipeline col=b row=r2
+node ask "ask-teammate" "Rust, git 이력" icon=agent col=c row=r2
+node git "GitHub" "이슈와 PR" icon=org col=d row=r2
+node dc "data-check" "Python, DuckDB, PyIceberg" icon=quality col=a row=r3
+node data "Kafka · Flink · Iceberg" "진단할 파이프라인" icon=topic col=b row=r3
+node ic "incident-check" "Python, MCP" icon=metrics col=c row=r3
+node ai "문제를 푸는 AI" "Claude Code, Codex" icon=model col=d row=r3
+kkaebi -> jang "PTY"
+jang -> cli "PTY"
+jang -> box "서비스 실행"
+factory -> cli "프로세스"
+ask -> cli "프로세스"
+wiki -> factory "규범" k=rule
+factory -> git "HTTPS"
+dc -> data "읽기" k=rule
+ai -> ic "MCP"
+legend line data "실행, 전송"
+legend line rule "읽기"
+```
+
+</details>
+<!-- /archdeck:figure -->
+
+| 저장소 | 언어 | 주로 쓰는 기술 |
+|---|---|---|
+| [jangseung](#jangseung) | TypeScript, Rust | Node.js, axum, napi-rs, xterm headless, Docker, Chromium(CDP) |
+| [kkaebi](#kkaebi) | Rust | winit, wgpu, alacritty_terminal, portable-pty, swash |
+| [ask-teammate](#ask-teammate) | Rust | git 명령, serde, regex, Claude Code |
+| [software-factory](#software-factory) | Go, Rust | SQLite, Docker, axum, MCP, Claude Code, Codex CLI |
+| [ontology](#ontology) | Go | PostgreSQL, Temporal, OpenTelemetry, S3 Object Lock, JSON Schema |
+| [llm-wiki](#llm-wiki) | Python | Markdown, SQLite FTS5, git, GitHub CLI |
+| [data-check](#data-check) | Python | PyIceberg, DuckDB, confluent-kafka, Flink REST API |
+| [incident-check](#incident-check) | Python | MCP Python SDK, psycopg, YAML, Docker Compose |
+| [review-bot](#review-bot) | Go | GitHub Actions 재사용 워크플로, GitHub CLI, YAML |
+| [deploy-check](#deploy-check) | Go | Hurl, Kubernetes Job, PostgreSQL, GitHub REST API |
+| [ui-qa](#ui-qa) | Go, TypeScript | Playwright, Chromium, Temporal, YAML |
+| [ops-board](#ops-board) | Go | Prometheus, Tempo, OpenTelemetry Collector, DDSketch, SQLite |
+| [work-bot](#work-bot) | Go | Slack Block Kit, YAML, llm-wiki 검색, JSON Lines |
+| [bot-runtime](#bot-runtime) | Go | Temporal, PostgreSQL, Anthropic Go SDK, Slack Socket Mode, OpenTelemetry |
+| [bot-approval](#bot-approval) | Go | Ed25519, HMAC-SHA256, PostgreSQL, SQLite, Slack Block Kit |
+| [bot-guard](#bot-guard) | Rust | ed25519-dalek, SQLite, sandbox-runtime(bubblewrap, Seatbelt), MCP |
+| [bot-record](#bot-record) | Go | OpenTelemetry(OTLP), Langfuse API, SQLite, JSON Lines |
+| [bot-deploy](#bot-deploy) | Go, Bash, Python | Helm, Docker Compose, Argo CD, CloudNativePG, Temporal, Langfuse, OpenSearch, Envoy |
 
 ## 지금 상태
 
@@ -106,7 +217,7 @@ legend line ctrl "운영 전"
   - 통과한 변경은 체크포인트로 저장하고 실패한 이유는 에이전트에게 돌려보냄
 - **달라지는 점**
   - 사람은 답을 기다리는 세션과 검증에 실패한 세션부터 보면 됨
-  - 통과한 시점으로 언제든 되돌릴 수 있음
+  - 통과한 시점으로 언제든 롤백할 수 있음
 - **남은 일:** Claude Code를 지원함. 다른 CLI는 실험 단계. 세션을 돌리는 서버를 Node에서 Rust로 옮기는 중
 
 <!-- archdeck:figure -->
@@ -297,7 +408,7 @@ legend line rule "읽기와 쓰기"
   - 저장소마다 같은 대상을 다른 이름으로 부름
 - **쓰는 곳:** 멈춘 일감 찾기. 장애와 관련된 배포와 PR 추적. 봇이 답의 근거를 찾을 때
 - **자동으로 하는 일**
-  - GitHub, Jira, 알림에서 같은 대상을 찾아 하나로 묶음
+  - GitHub, Jira, Slack, 알림에서 같은 대상을 찾아 하나로 묶음
   - 객체 24종과 그 관계를 YAML 정의대로 검사
   - 봇이 할 수 있는 동작의 이름과 승인 조건을 한곳에서 관리
   - 봇의 제안을 받아 대상과 근거를 확인하고 bot-approval에 넘김
@@ -317,13 +428,13 @@ cols a b c
 rows r1 r2 r3 r4
 node guard "bot-guard" "동작 정의를 고정해 씀" icon=key col=a row=r1
 node defs "정의" "객체, 관계, 동작" icon=contract col=b row=r1
-node src "GitHub, Jira, 알림" "일하는 흔적" icon=org col=a row=r2
+node src "GitHub, Jira, Slack" "이슈, PR, 스레드, 알림" icon=org col=a row=r2
 node collect "수집기" "같은 대상끼리 묶음" icon=sink col=b row=r2
 node store "객체 저장소" "PostgreSQL" icon=storage col=c row=r2
 node approval "bot-approval" "승인과 서명" icon=approve col=a row=r3
 node api "API" "질의와 제안 접수" icon=endpoint col=b row=r3
 node use "사람" "질문" icon=person col=a row=r4
-node cli "명령줄 조회" "저널 읽기 전용" icon=lucide:terminal col=b row=r4
+node cli "명령줄 조회" "저널이나 API, 읽기 전용" icon=lucide:terminal col=b row=r4
 node journal "저널" "software-factory" icon=storage col=c row=r4
 zone o "ontology" kind=ours : defs collect store api cli
 defs -> guard "생성 파일"
@@ -331,11 +442,13 @@ src -> collect
 defs -> collect "규칙" k=rule
 collect -> store
 store -> api "조회" k=rule
-approval -> api "소유 팀" k=rule
+api -> approval "접수, 역할 확인" k=ctrl end=both
 use -> cli
+cli -> api "조회" k=rule
 journal -> cli "읽기" k=rule
 legend line data "흐름"
 legend line rule "조회"
+legend line ctrl "운영 전"
 ```
 
 </details>
@@ -356,8 +469,8 @@ legend line rule "조회"
   - 병합된 코드 변경과 이어진 문서를 찾아 고칠 PR 초안 작성
 - **달라지는 점**
   - 한 번 겪은 실수를 다음 작업의 지침으로 씀
-  - Markdown 파일과 검색 도구만으로 돌아가 별도 DB 운영이 필요 없음
-- **남은 일:** 실제 운영에서 나온 규범은 아직 0건
+  - Markdown 파일과 Python 도구로 돌아가 별도 DB 운영이 필요 없음
+- **남은 일:** 실제 운영에서 나온 규범은 아직 0건. 병합 뒤 문서를 고치는 도구는 손으로 돌림
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/wiki.svg#gh-light-mode-only"><img alt="llm-wiki 내부" src="README-diagrams/wiki.svg"></a><a href="README-diagrams/wiki.dark.svg#gh-dark-mode-only" style="display:none"><img alt="llm-wiki 내부" src="README-diagrams/wiki.dark.svg"></a>
@@ -397,7 +510,7 @@ legend line rule "검사"
   - Flink를 옛 savepoint에서 다시 시작했더니 이미 들어간 데이터가 한 번 더 쌓임
   - 작업은 정상으로 보이는데 테이블에 새 데이터가 들어오지 않아 원인을 하나씩 찾아야 함
   - 파이프라인 코드를 고치면 결과가 그대로인지 대시보드를 보고 짐작해야 함
-- **쓰는 곳:** 잘못된 배포를 되돌리기 전. 테이블 갱신이 멈췄을 때. Flink SQL을 고치거나 DB를 다른 서버로 넘긴 뒤
+- **쓰는 곳:** 잘못된 배포를 롤백하기 전. 테이블 갱신이 멈췄을 때. Flink SQL을 고치거나 DB를 다른 서버로 넘긴 뒤
 - **자동으로 하는 일**
   - Iceberg 테이블의 기록과 Flink savepoint를 비교해 먼저 되돌릴 테이블의 시점을 찾음
   - savepoint부터 다시 읽을 Kafka 데이터가 남아 있는지 확인
@@ -418,9 +531,9 @@ fig datacheck "data-check 내부" box=row
 cols a b c
 rows r1 r2 r3
 node pg "원본 DB" "Postgres" icon=storage col=a row=r1
-node lake "Iceberg 표" "바꾸기 전과 후" icon=storage col=a row=r2
+node lake "Iceberg 테이블" "바꾸기 전과 후" icon=storage col=a row=r2
 node save "Flink와 Kafka" "savepoint, 작업 상태" icon=pipeline col=a row=r3
-node comp "표 비교" "키로 맞춰 행마다" icon=quality col=b row=r1
+node comp "테이블 비교" "키로 맞춰 행마다" icon=quality col=b row=r1
 node diag "진단" "되감기, 멈춘 커밋" icon=metrics col=b row=r3
 node rep "보고" "통과, 실패, 판정 불가" icon=file col=c row=r2
 zone d "data-check" kind=ours : comp diag rep
@@ -464,7 +577,7 @@ legend line data "흐름"
 fig incidentcheck "incident-check 내부" box=row
 cols a b c
 rows r1 r2 r3
-node sys "장애가 난 시스템" "Postgres, Kafka, Flink" icon=storage col=a row=r1
+node sys "장애가 난 시스템" "DB, Kafka, Flink, Iceberg" icon=storage col=a row=r1
 node ai "문제를 푸는 AI" "Claude Code, Codex 등" icon=lucide:bot col=a row=r2
 node rec "증거 모으기" "읽기만 함" icon=clean col=b row=r1
 node srv "문제 내기" "MCP 도구 4개" icon=platform col=b row=r2
@@ -488,7 +601,7 @@ legend line data "흐름"
 
 ## 업무 봇
 
-다섯 봇의 권한은 읽기와 제안까지임. 이슈 생성이나 배포 승격은 사람이 승인한 뒤 bot-guard가 실행함. 제안부터 실행까지는 로컬에서 가짜 GitHub와 Slack으로 확인했고 실제 서비스에는 아직 연결하지 않음.
+다섯 봇의 권한은 읽기와 제안까지임. review-bot만 PR 댓글과 자기 규칙을 고치는 PR을 직접 올림. 이슈 생성이나 배포 승격은 사람이 승인한 뒤 bot-guard가 실행함. 제안부터 실행까지는 로컬에서 가짜 GitHub와 Slack으로 확인했고 실제 서비스에는 아직 연결하지 않음.
 
 ### review-bot
 
@@ -501,7 +614,7 @@ legend line data "흐름"
 - **자동으로 하는 일**
   - 한 모델이 문제를 찾고 다른 모델이 근거 줄과 반례를 확인
   - 규칙 코드가 파일 내용과 테스트 기록을 대조해 등급을 정함
-  - 병합 14일, 30일, 90일 뒤 되돌림과 후속 수정을 보고 다시 채점
+  - 병합 14일, 30일, 90일 뒤 revert와 후속 수정을 보고 다시 채점
 - **달라지는 점**
   - PR 작성자는 근거가 확인된 지적만 읽음. PR 댓글 게시는 설정으로 켬
   - 프롬프트와 모델 교체를 정답 PR 세트의 결과로 정함
@@ -518,20 +631,22 @@ cols a b c
 rows r1 r2 r3
 node pr "1. PR" "바뀐 코드" icon=contract col=a row=r1
 node test "2. 테스트" "비밀값 없음" icon=quality col=b row=r1
-node find "2. 지적 모델" "모델 연결 전" icon=lucide:bot col=a row=r2
-node verify "3. 검증 모델" "모델 연결 전" icon=lucide:bot col=b row=r2
+node find "2. 지적 모델" "모델 연결 전" icon=lucide:bot col=a row=r2 st=plan
+node verify "3. 검증 모델" "모델 연결 전" icon=lucide:bot col=b row=r2 st=plan
 node rule "4. 규칙 코드" "파일과 대조" icon=clean col=c row=r2
 node out "5. 실행 요약" "작성자가 읽음" icon=screen col=c row=r3
 node score "6. 다시 채점" "매주 기록 수집" icon=metrics col=b row=r3
 zone r "review-bot" kind=ours : test find verify rule out score
-pr -> test
-pr -> find
+pr -> test k=ctrl
+pr -> find k=ctrl
 find -> verify "지적"
 test -> verify "기록"
 verify -> rule "주장"
 rule -> out "통과한 지적"
-out -> score "병합 뒤"
+out -> score "병합 뒤" k=ctrl
 legend line data "흐름"
+legend line ctrl "운영 전"
+legend st plan "계획"
 ```
 
 </details>
@@ -564,7 +679,7 @@ legend line data "흐름"
 fig deploycheck "deploy-check 내부" box=row
 cols a b c
 rows r0 r1 r2 r3
-node expect "기대값" "사람만 바꿈" icon=contract col=c row=r0
+node expect "기대값" "사람만 바꿈" icon=contract col=c row=r0 st=plan
 node push "배포 이벤트" "설정 저장소 push" icon=deploy col=a row=r1
 node job "확인 작업" "한 번 쓰고 지움" icon=pipeline col=b row=r1
 node run "기대값 실행" "Hurl" icon=quality col=c row=r1
@@ -582,6 +697,7 @@ merged -> rep
 rep -> appr "승격 제안" k=ctrl
 legend line data "흐름"
 legend line ctrl "운영 전"
+legend st plan "계획"
 ```
 
 </details>
@@ -603,7 +719,7 @@ legend line ctrl "운영 전"
 - **달라지는 점**
   - 사람은 초안 승인과 실패 확인에 시간을 씀
   - 영상과 실행 과정이 남아 실패를 다시 재현하는 수고가 줄어듦
-- **남은 일:** 데모 상점으로 확인하는 단계. 실제 모델로 테스트를 고치는 일은 돌려 보지 않음
+- **남은 일:** 데모 상점으로 확인하는 단계. 실제 모델로 테스트를 고치는 일은 돌려 보지 않음. Temporal에서 일을 받는 전용 워커는 코드까지 있고 배포하지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/uiqa.svg#gh-light-mode-only"><img alt="ui-qa 내부" src="README-diagrams/uiqa.svg"></a><a href="README-diagrams/uiqa.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ui-qa 내부" src="README-diagrams/uiqa.dark.svg"></a>
@@ -634,7 +750,7 @@ judge -> why "실패" k=dlq
 why -> heal k=ctrl
 legend line data "흐름"
 legend line dlq "실패"
-legend line ctrl "만드는 중"
+legend line ctrl "운영 전"
 ```
 
 </details>
@@ -657,7 +773,7 @@ legend line ctrl "만드는 중"
 - **달라지는 점**
   - 대시보드를 뒤지는 일이 후보 목록 검토로 바뀜
   - 이슈에 근거가 붙어 있어 조사부터 다시 할 필요가 적음
-- **남은 일:** 로컬 데모 환경에서 확인하는 단계. 차단과 이슈 제안은 승인을 거쳐 한 번만 실행되는 것까지 로컬에서 확인함. 실제 운영 지표로는 써 보지 않음
+- **남은 일:** 로컬 데모 환경에서 확인하는 단계. 차단과 이슈 제안은 승인을 거쳐 한 번만 실행되는 것까지 로컬에서 확인함. bot-runtime의 처리기는 운영 워커에 등록하지 않음. 실제 운영 지표로는 써 보지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/opsboard.svg#gh-light-mode-only"><img alt="ops-board 내부" src="README-diagrams/opsboard.svg"></a><a href="README-diagrams/opsboard.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ops-board 내부" src="README-diagrams/opsboard.dark.svg"></a>
@@ -684,7 +800,7 @@ prom -> rule
 rule -> ev "후보"
 ev -> board
 access -> block
-board -> appr "이슈 제안" k=ctrl
+ev -> appr "이슈 제안" k=ctrl
 block -> appr "차단 제안" k=ctrl
 legend line data "흐름"
 legend line ctrl "운영 전"
@@ -708,7 +824,7 @@ legend line ctrl "운영 전"
 - **달라지는 점**
   - 담당자는 봇이 못 찾은 질문에 집중
   - 답마다 근거 링크가 있어 바로 확인 가능
-- **남은 일:** bot-runtime에 연결했고 봇은 꺼 둠. 질문을 받아 답을 올리는 것까지 가짜 Slack으로 확인함. 코드 조사 연결은 만드는 중. 아침 현황판은 파일로 만들 수 있고 게시할 곳은 정하지 않음
+- **남은 일:** bot-runtime에 연결했고 봇은 꺼 둠. 질문을 받아 답을 올리는 것까지 가짜 Slack으로 확인함. 코드 조사를 에이전트에 맡기는 길은 bot-runtime에 있고 work-bot에서는 켜지 않음. 아침 현황판은 파일로 만들 수 있고 게시할 곳은 정하지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/workbot.svg#gh-light-mode-only"><img alt="work-bot 내부" src="README-diagrams/workbot.svg"></a><a href="README-diagrams/workbot.dark.svg#gh-dark-mode-only" style="display:none"><img alt="work-bot 내부" src="README-diagrams/workbot.dark.svg"></a>
@@ -720,7 +836,7 @@ fig workbot "work-bot 내부" box=row
 cols a b c
 rows r1 r2 r3 r4
 node msg "질문" "메신저" icon=person col=a row=r1
-node route "길 고르기" "규칙, 작은 모델" icon=clean col=b row=r1
+node route "길 고르기" "규칙, 모델은 연결 전" icon=clean col=b row=r1
 node ask "되묻기" "확신이 낮을 때" icon=alarm col=c row=r1
 node issue "이슈 조회" "ontology" icon=contract col=a row=r2
 node wiki "위키 검색" "llm-wiki" icon=standard col=b row=r2
@@ -728,7 +844,7 @@ node code "코드 조사" "읽기 전용 에이전트" icon=lucide:bot col=c row
 node card "답 카드" "확인한 것, 못 한 것, 근거" icon=screen col=b row=r3
 node score "채점" "사람의 버튼" icon=metrics col=b row=r4
 zone w "work-bot" kind=ours : route ask issue wiki code card score
-msg -> route
+msg -> route k=ctrl
 route -> ask
 route -> issue
 route -> wiki
@@ -738,8 +854,8 @@ wiki -> card
 code -> card k=ctrl
 card -> score "반응" k=ctrl
 legend line data "흐름"
-legend line ctrl "만드는 중"
-legend st plan "만드는 중"
+legend line ctrl "운영 전"
+legend st plan "계획"
 ```
 
 </details>
@@ -771,31 +887,30 @@ legend st plan "만드는 중"
 
 ```dg
 fig runtime "bot-runtime 내부" box=row
-cols a b c
+cols a b c d
 rows r1 r2 r3 r4
 node ev "Slack · GitHub · Jira" icon=org col=a row=r1
 node gw "1. 관문" "서명, 중복 확인" icon=gateway col=b row=r1
 node inbox "2. 받은 이벤트" "PostgreSQL" icon=storage col=c row=r1
-node onto "ontology" "제안 접수" icon=graph col=a row=r3
+node onto "ontology" "제안을 받아 승인 요청" icon=graph col=d row=r2
 node appr "bot-approval" "승인 처리" icon=approve col=a row=r2
 node disp "3. 디스패처" "맡을 봇 고르기" icon=pipeline col=c row=r2
 node pub "6. 게시기" "원래 자리로만" icon=screen col=b row=r4
 node worker "5. 공용 워커" "실행 수와 비용 상한" icon=server col=b row=r3
 node queue "4. 작업 큐" "Temporal" icon=topic col=c row=r3
-node rec "bot-record" "실행 기록" icon=metrics col=a row=r4
+node rec "bot-record" "실행 기록" icon=metrics col=a row=r3
 node def "봇 정의" "권한, 도구, 상한" icon=contract col=b row=r2
 zone r "bot-runtime" kind=ours : gw inbox disp queue worker pub def
-ev -> gw
+ev -> gw k=ctrl
 gw -> inbox "저장"
 inbox -> disp
 disp -> queue "작업"
 queue -> worker
 def -> disp k=rule
 worker -> pub "답"
-gw -> appr "버튼"
-worker -> rec
-worker -> onto "제안" k=ctrl
-onto -> appr k=ctrl
+gw -> appr "버튼" k=ctrl
+worker -> rec k=ctrl
+disp -> onto "제안" k=ctrl
 legend line data "흐름"
 legend line rule "참고"
 legend line ctrl "운영 전"
@@ -830,7 +945,7 @@ legend line ctrl "운영 전"
 fig approval "bot-approval 내부" box=row
 cols a b c
 rows r1 r2 r3
-node bot "1. 봇" "동작, 대상, 이유" icon=server col=a row=r1
+node bot "1. 봇" "bot-runtime이 제출" icon=server col=a row=r1
 node onto "2. ontology" "제안 원본" icon=graph col=b row=r1
 node gate "3. 제안 접수" "ID를 받아 고정" icon=sink col=c row=r1
 node human "4. 승인자" "버튼, bot-runtime 전달" icon=person col=a row=r2
@@ -842,7 +957,7 @@ zone a "bot-approval" kind=ours : gate rule state sign
 bot -> onto "제안" k=ctrl
 onto -> gate "접수" k=ctrl
 gate -> state "저장"
-human -> rule "승인"
+human -> rule "승인" k=ctrl
 rule -> state "대조" k=rule
 rule -> sign "조건 충족"
 sign -> guard "승인 문서" k=ctrl
@@ -869,7 +984,7 @@ legend line ctrl "운영 전"
 - **달라지는 점**
   - 토큰 관리와 보안 검토를 저장소 하나에 모음
   - 새 봇을 더해도 변경 권한은 늘지 않음
-- **남은 일:** 승인 문서는 아직 명령에 파일로 넘겨야 함. IP 차단은 차단 목록 파일까지 확인했고 실제 게이트웨이는 정하지 않음
+- **남은 일:** 승인 문서는 아직 명령에 파일로 넘겨야 함. IP 차단은 차단 목록 파일까지 확인했고 실제 게이트웨이는 정하지 않음. 실제 토큰으로는 돌려 보지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/guard.svg#gh-light-mode-only"><img alt="bot-guard 내부" src="README-diagrams/guard.svg"></a><a href="README-diagrams/guard.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-guard 내부" src="README-diagrams/guard.dark.svg"></a>
@@ -883,19 +998,19 @@ rows r1 r2 r3 r4
 node onto "ontology" "동작 정의, 버전 고정" icon=graph col=b row=r1
 node doc "승인 문서" "bot-approval" icon=contract col=a row=r2
 node exec "실행기" "서명, 허용 목록, 1회" icon=key col=b row=r2
-node ext "바깥 시스템" "GitHub, 경보, 설정 저장소" icon=org col=c row=r3
-node rec "bot-record" "실행 결과" icon=metrics col=c row=r2
+node ext "외부 시스템" "GitHub, 경보, 설정 저장소" icon=org col=c row=r3
+node rec "실행 기록" "bot-record 형식" icon=metrics col=c row=r2
 node agent "에이전트" "토큰 없음" icon=lucide:bot col=a row=r3
 node box "샌드박스" "폴더와 네트워크 제한" icon=approve col=b row=r3
 node proxy "읽기 프록시" "허용한 조회만" icon=gateway col=b row=r4
 zone g "bot-guard" kind=ours : exec box proxy
 onto -> exec
 doc -> exec k=ctrl
-exec -> ext "실행, 확인"
-exec -> rec "기록" k=ctrl
+exec -> ext "실행, 확인" k=ctrl
+exec -> rec "JSON"
 agent -> box "안에서 실행"
 box -> proxy "읽기" k=rule
-proxy -> ext "조회" k=rule
+proxy -> ext "조회" k=ctrl
 legend line data "흐름"
 legend line rule "읽기"
 legend line ctrl "운영 전"
@@ -915,7 +1030,7 @@ legend line ctrl "운영 전"
 - **자동으로 하는 일**
   - 실행, 제안, 판정을 공통 형식으로 저장
   - 봇을 부른 수와 기록된 수를 날마다 대조
-  - 병합, 되돌림, 채택 결과로 봇의 판정을 다시 채점
+  - 병합, revert, 채택 결과로 봇의 판정을 다시 채점
 - **달라지는 점**
   - 서로 다른 봇을 같은 기준으로 비교
   - 잘 맞는 봇에 일을 더 맡기고 틀리는 봇은 고칠 근거가 생김
@@ -938,12 +1053,12 @@ node call "호출 기록" "bot-runtime이 만듦" icon=file col=b row=r2
 node recon "일일 대조" "빠진 기록 찾기" icon=quality col=b row=r3
 node lf "Langfuse" "기록 저장, 따로 설치" icon=storage col=c row=r3
 node score "다시 채점" "판정 함수" icon=metrics col=b row=r4
-node result "사람의 결과" "병합, 되돌림, 채택" icon=person col=a row=r4
+node result "사람의 결과" "병합, revert, 채택" icon=person col=a row=r4
 zone r "bot-record" kind=ours : schema otel lf call recon score
-bots -> schema "실행"
+bots -> schema "실행" k=ctrl
 sf -> schema
 schema -> otel
-otel -> lf
+otel -> lf k=ctrl
 call -> recon k=ctrl
 lf -> recon k=ctrl
 result -> score k=ctrl
@@ -999,8 +1114,8 @@ comp -> srv "배포"
 comp -> mac
 legend line data "흐름"
 legend line rule "검사"
-legend line ctrl "만드는 중"
-legend st plan "만드는 중"
+legend line ctrl "운영 전"
+legend st plan "계획"
 ```
 
 </details>
