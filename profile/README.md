@@ -17,7 +17,7 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 | 배포할 때마다 주요 기능 눌러 보기 | [deploy-check](#deploy-check) | 달라진 응답 확인과 승격 결정 |
 | 화면 테스트 반복과 증거 모으기 | [ui-qa](#ui-qa) | 테스트 초안 승인 |
 | 느린 API와 쓸모없는 알림 찾기 | [ops-board](#ops-board) | 고칠 후보 고르기 |
-| Flink를 과거로 되돌려도 되는지, 표가 왜 멈췄는지 확인 | [data-check](#data-check) | 안내한 순서대로 되돌리기 실행 |
+| Flink를 과거로 되돌려도 되는지, 테이블 갱신이 왜 멈췄는지 확인 | [data-check](#data-check) | 안내한 순서대로 되돌리기 실행 |
 | AI에게 주는 규칙을 고친 뒤 답이 나빠졌는지 확인 | [incident-check](#incident-check) | 새로 틀린 문제를 보고 규칙 고르기 |
 | 메신저에서 같은 질문에 답하기 | [work-bot](#work-bot) | 봇이 못 찾은 질문에 답하기 |
 | 새 대화마다 AI에게 같은 설명 하기 | [llm-wiki](#llm-wiki) | 다음에 쓸 규칙 고르기 |
@@ -27,8 +27,8 @@ AI에게 실제 업무를 맡길 때 필요한 도구 모음
 
 - 개발 일은 jangseung과 software-factory가 담당
 - 리뷰, 배포 확인, 문의 같은 반복 업무는 봇 다섯이 담당
-- 봇의 실행, 승인, 기록, 배포는 공용 저장소 다섯이 처리하도록 만드는 중
-- ask-teammate, data-check, incident-check는 다른 저장소와 연결 없이 혼자 쓰는 도구
+- 봇의 실행, 승인, 기록, 배포는 공용 저장소 다섯이 담당. 코드는 대부분 있고 실제 서비스에는 아직 연결하지 않음
+- ask-teammate, data-check, incident-check, overlap-check는 다른 저장소와 연결 없이 혼자 쓰는 도구
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/overview.svg#gh-light-mode-only"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.svg"></a><a href="README-diagrams/overview.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ai-workkit 전체 구조" src="README-diagrams/overview.dark.svg"></a>
@@ -59,17 +59,17 @@ factory -> pr "검증 통과"
 wiki -> factory "규범" k=rule
 factory -> ontology "저널 조회" k=rule
 ontology -> guard "동작 정의"
-event -> runtime "이벤트"
+event -> runtime "이벤트" k=ctrl
 runtime -> bots "작업" k=ctrl
 bots -> ontology "제안" k=ctrl
 ontology -> approval "접수" k=ctrl
 approval -> guard "승인 문서" k=ctrl
-runtime -> approval "승인 버튼"
-runtime -> record "실행 기록"
+runtime -> approval "승인 버튼" k=ctrl
+runtime -> record "실행 기록" k=ctrl
 deploy -> runtime "봇 배포" k=ctrl
 legend line data "지금 연결됨"
 legend line rule "읽기"
-legend line ctrl "만드는 중"
+legend line ctrl "운영 전"
 ```
 
 </details>
@@ -79,12 +79,13 @@ legend line ctrl "만드는 중"
 
 | 묶음 | 저장소 | 상태 |
 |---|---|---|
-| 직접 쓰는 도구 | [jangseung](#jangseung), [kkaebi](#kkaebi) | 설치해서 쓸 수 있음. 1.0 전. 2026-12-30 기준 jangseung 0.7.0, kkaebi 0.141.1 |
+| 직접 쓰는 도구 | [jangseung](#jangseung), [kkaebi](#kkaebi) | 설치해서 쓸 수 있음. 1.0 전. 2027-01-01 기준 jangseung 0.7.0, kkaebi 0.142.0 |
 | 동료에게 묻기 | [ask-teammate](#ask-teammate) | 개발 중. 내 저장소와 내 기록으로 답하는 명령까지 쓸 수 있음 |
 | 일감에서 PR까지 | [software-factory](#software-factory), [ontology](#ontology), [llm-wiki](#llm-wiki) | 명령줄 도구로 쓸 수 있음 |
+| 같은 줄을 고치는 동료 알림 | [overlap-check](https://github.com/ai-workkit/overlap-check) | 쓸 수 있는 코드 없음. 도움이 되는지 공개 저장소로 재는 중 |
 | 데이터 파이프라인 | [data-check](#data-check), [incident-check](#incident-check) | 명령줄 도구로 쓸 수 있음. 첫 판 |
-| 업무 봇 | [review-bot](#review-bot), [deploy-check](#deploy-check), [ui-qa](#ui-qa), [ops-board](#ops-board), [work-bot](#work-bot) | 개발 중. 상시 운영 전 |
-| 봇 공용 기반 | [bot-runtime](#bot-runtime), [bot-approval](#bot-approval), [bot-guard](#bot-guard), [bot-record](#bot-record), [bot-deploy](#bot-deploy) | 개발 중. 상시 운영 전 |
+| 업무 봇 | [review-bot](#review-bot), [deploy-check](#deploy-check), [ui-qa](#ui-qa), [ops-board](#ops-board), [work-bot](#work-bot) | 테스트와 로컬 데모로 확인하는 단계. 실제 서비스 연결 전 |
+| 봇 공용 기반 | [bot-runtime](#bot-runtime), [bot-approval](#bot-approval), [bot-guard](#bot-guard), [bot-record](#bot-record), [bot-deploy](#bot-deploy) | 테스트 환경에서 확인하는 단계. 서비스 이미지는 아직 발행하지 않음 |
 
 시간이나 비용을 얼마나 줄였는지는 아직 재지 않음. 업무 봇과 공용 기반의 「달라지는 점」은 운영을 시작했을 때의 목표임.
 
@@ -106,7 +107,7 @@ legend line ctrl "만드는 중"
 - **달라지는 점**
   - 사람은 답을 기다리는 세션과 검증에 실패한 세션부터 보면 됨
   - 통과한 시점으로 언제든 되돌릴 수 있음
-- **남은 일:** Claude Code를 지원함. 다른 CLI는 실험 단계
+- **남은 일:** Claude Code를 지원함. 다른 CLI는 실험 단계. 세션을 돌리는 서버를 Node에서 Rust로 옮기는 중
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/jangseung.svg#gh-light-mode-only"><img alt="jangseung 내부" src="README-diagrams/jangseung.svg"></a><a href="README-diagrams/jangseung.dark.svg#gh-dark-mode-only" style="display:none"><img alt="jangseung 내부" src="README-diagrams/jangseung.dark.svg"></a>
@@ -197,7 +198,7 @@ legend line data "흐름"
   - 근거가 그 뒤 바뀌었는지 AI 없이 git 이력으로 판정
 - **달라지는 점**
   - 코드에 답이 있는 질문은 동료를 부르기 전에 풀 수 있음
-  - 비밀값과 전자우편, 전화번호를 가린 뒤 AI에게 보냄. 가림이 놓치는 모양은 문서에 적어 둠
+  - 비밀값과 이메일, 전화번호를 가린 뒤 AI에게 보냄. 가림이 놓치는 모양은 문서에 적어 둠
 - **남은 일:** 동료의 AI에게 묻기, 서버와 로그인, 같은 코드를 고칠 때의 알림은 아직 없음. 실제 팀에서 써 보지 않음
 
 <!-- archdeck:figure -->
@@ -246,11 +247,12 @@ legend line data "흐름"
   - 저장소가 정한 검증 명령을 직접 실행하고 종료 코드로 판정
   - 판정 기준이나 CI 설정을 건드린 변경은 중단
   - 시도한 기록을 모두 저널에 저장
+  - PR을 올리기 전에 열린 PR과 같은 줄을 고쳤는지 확인. 설정으로 켬
   - 같은 일감을 두 설정으로 돌려 결과를 비교. 지침 파일의 효과를 재는 예시 포함
 - **달라지는 점**
   - 사람의 일이 일감 쓰기와 PR 검토로 줄어듦
   - 실패한 시도도 이유가 남아 다음 지시를 고칠 근거가 됨
-- **남은 일:** Go 코드를 Rust로 옮기는 중
+- **남은 일:** Rust 버전은 프로젝트를 하나씩 넘겨 쓸 수 있고 기본은 아직 Go. 겹친 줄 확인은 Rust 버전에만 있음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/factory.svg#gh-light-mode-only"><img alt="software-factory 내부" src="README-diagrams/factory.svg"></a><a href="README-diagrams/factory.dark.svg#gh-dark-mode-only" style="display:none"><img alt="software-factory 내부" src="README-diagrams/factory.dark.svg"></a>
@@ -293,15 +295,16 @@ legend line rule "읽기와 쓰기"
 - **불편했던 일**
   - 「이 배포에 어떤 PR이 들어갔고 누가 승인했나」에 답하려면 GitHub, 배포 도구, 메신저를 차례로 뒤져야 함
   - 저장소마다 같은 대상을 다른 이름으로 부름
-- **쓰는 곳:** 멈춘 일감 찾기. 장애와 관련된 배포와 PR 추적, 봇의 근거 조회는 만드는 중
+- **쓰는 곳:** 멈춘 일감 찾기. 장애와 관련된 배포와 PR 추적. 봇이 답의 근거를 찾을 때
 - **자동으로 하는 일**
   - GitHub, Jira, 알림에서 같은 대상을 찾아 하나로 묶음
   - 객체 24종과 그 관계를 YAML 정의대로 검사
   - 봇이 할 수 있는 동작의 이름과 승인 조건을 한곳에서 관리
+  - 봇의 제안을 받아 대상과 근거를 확인하고 bot-approval에 넘김
 - **달라지는 점**
   - 흩어진 기록을 명령 한 번으로 조회
   - bot-guard는 ontology의 동작 정의를 버전 고정해 씀
-- **남은 일:** 제안 접수는 만드는 중. 실행은 승인을 거쳐 bot-guard가 맡는 구조
+- **남은 일:** 봇이 쓰는 API는 테스트와 로컬 연결까지 확인함. 배포한 환경에서는 써 보지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/ontology.svg#gh-light-mode-only"><img alt="ontology 내부" src="README-diagrams/ontology.svg"></a><a href="README-diagrams/ontology.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ontology 내부" src="README-diagrams/ontology.dark.svg"></a>
@@ -317,8 +320,8 @@ node defs "정의" "객체, 관계, 동작" icon=contract col=b row=r1
 node src "GitHub, Jira, 알림" "일하는 흔적" icon=org col=a row=r2
 node collect "수집기" "같은 대상끼리 묶음" icon=sink col=b row=r2
 node store "객체 저장소" "PostgreSQL" icon=storage col=c row=r2
-node approval "bot-approval" "승인 관문" icon=approve col=a row=r3
-node api "조회 API" "제안 접수는 만드는 중" icon=endpoint col=b row=r3
+node approval "bot-approval" "승인과 서명" icon=approve col=a row=r3
+node api "API" "질의와 제안 접수" icon=endpoint col=b row=r3
 node use "사람" "질문" icon=person col=a row=r4
 node cli "명령줄 조회" "저널 읽기 전용" icon=lucide:terminal col=b row=r4
 node journal "저널" "software-factory" icon=storage col=c row=r4
@@ -350,6 +353,7 @@ legend line rule "조회"
   - 원본, 관찰, 규범의 세 층으로 나눠 저장
   - 근거 없는 글, 끊어진 링크, 재확인 기한이 지난 글을 검사기가 찾음
   - 실행 기록을 원본으로 들여옴
+  - 병합된 코드 변경과 이어진 문서를 찾아 고칠 PR 초안 작성
 - **달라지는 점**
   - 한 번 겪은 실수를 다음 작업의 지침으로 씀
   - Markdown 파일과 검색 도구만으로 돌아가 별도 DB 운영이 필요 없음
@@ -387,22 +391,22 @@ legend line rule "검사"
 
 ### data-check
 
-[저장소](https://github.com/ai-workkit/data-check) · Flink를 과거로 되돌리기 전에 Iceberg 표에 중복이 생기는지 진단하는 도구
+[저장소](https://github.com/ai-workkit/data-check) · Flink를 과거로 되돌리기 전에 Iceberg 테이블에 중복이 생기는지 진단하는 도구
 
 - **불편했던 일**
-  - Flink를 옛 저장 지점에서 다시 시작했더니 이미 들어간 데이터가 한 번 더 쌓임
-  - 작업은 정상으로 보이는데 표에 새 데이터가 들어오지 않아 원인을 하나씩 찾아야 함
+  - Flink를 옛 savepoint에서 다시 시작했더니 이미 들어간 데이터가 한 번 더 쌓임
+  - 작업은 정상으로 보이는데 테이블에 새 데이터가 들어오지 않아 원인을 하나씩 찾아야 함
   - 파이프라인 코드를 고치면 결과가 그대로인지 대시보드를 보고 짐작해야 함
-- **쓰는 곳:** 잘못된 배포를 되돌리기 전. 표의 갱신이 멈췄을 때. Flink SQL을 고치거나 DB를 다른 서버로 넘긴 뒤
+- **쓰는 곳:** 잘못된 배포를 되돌리기 전. 테이블 갱신이 멈췄을 때. Flink SQL을 고치거나 DB를 다른 서버로 넘긴 뒤
 - **자동으로 하는 일**
-  - Iceberg 표의 기록과 Flink 저장 지점을 견줘 먼저 되돌릴 표의 시점을 찾음
-  - 저장 지점부터 다시 읽을 Kafka 데이터가 남아 있는지 확인
+  - Iceberg 테이블의 기록과 Flink savepoint를 비교해 먼저 되돌릴 테이블의 시점을 찾음
+  - savepoint부터 다시 읽을 Kafka 데이터가 남아 있는지 확인
   - 커밋이 멈춘 작업을 입력이 없는 경우와 막힌 경우로 나누고 막힌 원인을 찾음
-  - 두 표를 키로 맞춰 빠진 행, 더 생긴 행, 중복, 달라진 값을 셈
+  - 두 테이블을 키로 맞춰 빠진 행, 더 생긴 행, 중복, 달라진 값을 셈
 - **달라지는 점**
   - 되돌리기 전에 중복이 생기는지 알 수 있음. 근거가 모자라면 판정 불가로 알림
-  - 진단은 표와 Kafka, Flink를 읽기만 함. 되돌리기는 사람이 안내를 보고 실행
-- **남은 일:** 시험 환경의 Flink 2.1과 Iceberg 1.12로 확인한 단계. 큰 표와 실제 운영 환경에서는 써 보지 않음
+  - 진단은 테이블과 Kafka, Flink를 읽기만 함. 되돌리기는 사람이 안내를 보고 실행
+- **남은 일:** 테스트 환경의 Flink 2.1과 Iceberg 1.12로 확인한 단계. 큰 테이블과 실제 운영 환경에서는 써 보지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/datacheck.svg#gh-light-mode-only"><img alt="data-check 내부" src="README-diagrams/datacheck.svg"></a><a href="README-diagrams/datacheck.dark.svg#gh-dark-mode-only" style="display:none"><img alt="data-check 내부" src="README-diagrams/datacheck.dark.svg"></a>
@@ -415,7 +419,7 @@ cols a b c
 rows r1 r2 r3
 node pg "원본 DB" "Postgres" icon=storage col=a row=r1
 node lake "Iceberg 표" "바꾸기 전과 후" icon=storage col=a row=r2
-node save "Flink와 Kafka" "저장 지점, 작업 상태" icon=pipeline col=a row=r3
+node save "Flink와 Kafka" "savepoint, 작업 상태" icon=pipeline col=a row=r3
 node comp "표 비교" "키로 맞춰 행마다" icon=quality col=b row=r1
 node diag "진단" "되감기, 멈춘 커밋" icon=metrics col=b row=r3
 node rep "보고" "통과, 실패, 판정 불가" icon=file col=c row=r2
@@ -445,7 +449,7 @@ legend line data "흐름"
   - 장애 때의 DB 조회 결과, Kafka와 Flink 상태, 로그를 파일로 얼려 둠
   - AI에게 알림과 증거만 주고 원인, 근거, 조치를 받음
   - 정답과 맞는지, 근거로 댄 증거를 실제로 읽었는지 규칙 코드로 채점
-  - 규칙을 바꾸기 전후의 정답과 위험한 조치를 견줘 나빠졌는지 판정. 종료 코드로 CI에서 막을 수 있음
+  - 규칙을 바꾸기 전후의 정답과 위험한 조치를 비교해 나빠졌는지 판정. 종료 코드로 CI에서 막을 수 있음
 - **달라지는 점**
   - 장애 환경을 다시 띄우지 않고 같은 문제를 여러 번 풀게 할 수 있음
   - 서두르게 하는 규칙을 일부러 더해 재 보니 Haiku 5.5의 근거 있는 정답이 25번 중 25번에서 14번으로 줄어듦
@@ -484,7 +488,7 @@ legend line data "흐름"
 
 ## 업무 봇
 
-다섯 봇의 권한은 읽기와 제안까지임. 이슈 생성이나 배포 승격은 사람이 승인한 뒤 bot-guard가 실행하는 구조로 만드는 중.
+다섯 봇의 권한은 읽기와 제안까지임. 이슈 생성이나 배포 승격은 사람이 승인한 뒤 bot-guard가 실행함. 제안부터 실행까지는 로컬에서 가짜 GitHub와 Slack으로 확인했고 실제 서비스에는 아직 연결하지 않음.
 
 ### review-bot
 
@@ -501,7 +505,7 @@ legend line data "흐름"
 - **달라지는 점**
   - PR 작성자는 근거가 확인된 지적만 읽음. PR 댓글 게시는 설정으로 켬
   - 프롬프트와 모델 교체를 정답 PR 세트의 결과로 정함
-- **남은 일:** 실제 모델 연결 전. 다시 채점은 손으로 실행
+- **남은 일:** 실제 모델 연결 전. 다시 채점할 기록은 매주 자동으로 모으고 지적이 맞았는지는 사람이 확인
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/review.svg#gh-light-mode-only"><img alt="review-bot 내부" src="README-diagrams/review.svg"></a><a href="README-diagrams/review.dark.svg#gh-dark-mode-only" style="display:none"><img alt="review-bot 내부" src="README-diagrams/review.dark.svg"></a>
@@ -518,7 +522,7 @@ node find "2. 지적 모델" "모델 연결 전" icon=lucide:bot col=a row=r2
 node verify "3. 검증 모델" "모델 연결 전" icon=lucide:bot col=b row=r2
 node rule "4. 규칙 코드" "파일과 대조" icon=clean col=c row=r2
 node out "5. 실행 요약" "작성자가 읽음" icon=screen col=c row=r3
-node score "6. 다시 채점" "지금은 손으로 실행" icon=metrics col=b row=r3
+node score "6. 다시 채점" "매주 기록 수집" icon=metrics col=b row=r3
 zone r "review-bot" kind=ours : test find verify rule out score
 pr -> test
 pr -> find
@@ -526,9 +530,8 @@ find -> verify "지적"
 test -> verify "기록"
 verify -> rule "주장"
 rule -> out "통과한 지적"
-out -> score "병합 뒤" k=ctrl
+out -> score "병합 뒤"
 legend line data "흐름"
-legend line ctrl "만드는 중"
 ```
 
 </details>
@@ -544,12 +547,13 @@ legend line ctrl "만드는 중"
 - **쓰는 곳:** 새 버전을 올린 직후. 운영으로 승격하기 전
 - **자동으로 하는 일**
   - 사람이 정한 기대값을 새 버전에 실행
-  - 같은 요청을 기존 버전 둘과 새 버전에 보내 새 버전에서만 달라진 응답을 찾음
+  - 같은 요청을 기존 버전 둘과 새 버전에 보내 새 버전에서만 달라진 응답과 빠진 로그를 찾음
+  - 새 버전이 쓴 데이터를 옛 버전이 읽을 수 있는지 버리는 DB에서 확인
   - 두 버전 사이에 병합된 PR로 배포 노트 작성
 - **달라지는 점**
   - 사람은 달라진 응답만 보고 승격 여부를 정함
   - 실패하면 관련 있어 보이는 PR이 함께 나와 원인을 좁히기 쉬움
-- **남은 일:** 데모 서비스로 확인하는 단계. 실제 서비스의 기대값은 없음. 배포 이벤트 연결과 승격 제안 전송은 만드는 중
+- **남은 일:** 데모 서비스로 확인하는 단계. 실제 서비스의 기대값은 없음. 배포 이벤트를 받는 코드는 있고 실제 클러스터에서는 돌려 보지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/deploycheck.svg#gh-light-mode-only"><img alt="deploy-check 내부" src="README-diagrams/deploycheck.svg"></a><a href="README-diagrams/deploycheck.dark.svg#gh-dark-mode-only" style="display:none"><img alt="deploy-check 내부" src="README-diagrams/deploycheck.dark.svg"></a>
@@ -577,7 +581,7 @@ comp -> rep "차이"
 merged -> rep
 rep -> appr "승격 제안" k=ctrl
 legend line data "흐름"
-legend line ctrl "만드는 중"
+legend line ctrl "운영 전"
 ```
 
 </details>
@@ -599,7 +603,7 @@ legend line ctrl "만드는 중"
 - **달라지는 점**
   - 사람은 초안 승인과 실패 확인에 시간을 씀
   - 영상과 실행 과정이 남아 실패를 다시 재현하는 수고가 줄어듦
-- **남은 일:** 데모 상점으로 확인하는 단계
+- **남은 일:** 데모 상점으로 확인하는 단계. 실제 모델로 테스트를 고치는 일은 돌려 보지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/uiqa.svg#gh-light-mode-only"><img alt="ui-qa 내부" src="README-diagrams/uiqa.svg"></a><a href="README-diagrams/uiqa.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ui-qa 내부" src="README-diagrams/uiqa.dark.svg"></a>
@@ -648,11 +652,12 @@ legend line ctrl "만드는 중"
   - API마다 시간대별 응답 시간을 쌓아 계속 느린 곳을 찾음
   - 느린 구간, 차례로 부르는 호출, 캐시 손실을 근거로 첨부
   - 알림 투표를 모아 끌 알림을 제안
-  - 의심스러운 IP의 차단 제안 파일을 작성. 두 사람 승인 뒤 실행하는 연결은 만드는 중
+  - 의심스러운 IP의 차단을 제안. 두 사람이 승인해야 실행
+  - 경보 규칙을 바꾸기 전에 지난 지표로 놓치는 장애와 줄어드는 알림을 계산
 - **달라지는 점**
   - 대시보드를 뒤지는 일이 후보 목록 검토로 바뀜
   - 이슈에 근거가 붙어 있어 조사부터 다시 할 필요가 적음
-- **남은 일:** 로컬 데모 환경에서 확인하는 단계. 승인 연결은 만드는 중
+- **남은 일:** 로컬 데모 환경에서 확인하는 단계. 차단과 이슈 제안은 승인을 거쳐 한 번만 실행되는 것까지 로컬에서 확인함. 실제 운영 지표로는 써 보지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/opsboard.svg#gh-light-mode-only"><img alt="ops-board 내부" src="README-diagrams/opsboard.svg"></a><a href="README-diagrams/opsboard.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ops-board 내부" src="README-diagrams/opsboard.dark.svg"></a>
@@ -682,7 +687,7 @@ access -> block
 board -> appr "이슈 제안" k=ctrl
 block -> appr "차단 제안" k=ctrl
 legend line data "흐름"
-legend line ctrl "만드는 중"
+legend line ctrl "운영 전"
 ```
 
 </details>
@@ -703,7 +708,7 @@ legend line ctrl "만드는 중"
 - **달라지는 점**
   - 담당자는 봇이 못 찾은 질문에 집중
   - 답마다 근거 링크가 있어 바로 확인 가능
-- **남은 일:** bot-runtime 연결, 모델 연결, 이슈 조회, 코드 조사, 답 게시는 만드는 중. 아침 현황판은 계획 단계
+- **남은 일:** bot-runtime에 연결했고 봇은 꺼 둠. 질문을 받아 답을 올리는 것까지 가짜 Slack으로 확인함. 코드 조사 연결은 만드는 중. 아침 현황판은 파일로 만들 수 있고 게시할 곳은 정하지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/workbot.svg#gh-light-mode-only"><img alt="work-bot 내부" src="README-diagrams/workbot.svg"></a><a href="README-diagrams/workbot.dark.svg#gh-dark-mode-only" style="display:none"><img alt="work-bot 내부" src="README-diagrams/workbot.dark.svg"></a>
@@ -714,10 +719,10 @@ legend line ctrl "만드는 중"
 fig workbot "work-bot 내부" box=row
 cols a b c
 rows r1 r2 r3 r4
-node msg "질문" "지금은 저장한 파일" icon=person col=a row=r1
+node msg "질문" "메신저" icon=person col=a row=r1
 node route "길 고르기" "규칙, 작은 모델" icon=clean col=b row=r1
 node ask "되묻기" "확신이 낮을 때" icon=alarm col=c row=r1
-node issue "이슈 조회" icon=contract col=a row=r2 st=plan
+node issue "이슈 조회" "ontology" icon=contract col=a row=r2
 node wiki "위키 검색" "llm-wiki" icon=standard col=b row=r2
 node code "코드 조사" "읽기 전용 에이전트" icon=lucide:bot col=c row=r2 st=plan
 node card "답 카드" "확인한 것, 못 한 것, 근거" icon=screen col=b row=r3
@@ -725,10 +730,10 @@ node score "채점" "사람의 버튼" icon=metrics col=b row=r4
 zone w "work-bot" kind=ours : route ask issue wiki code card score
 msg -> route
 route -> ask
-route -> issue k=ctrl
+route -> issue
 route -> wiki
 route -> code k=ctrl
-issue -> card k=ctrl
+issue -> card
 wiki -> card
 code -> card k=ctrl
 card -> score "반응" k=ctrl
@@ -752,12 +757,12 @@ legend st plan "만드는 중"
 - **쓰는 곳:** Slack, GitHub, Jira의 이벤트로 움직이는 모든 봇
 - **자동으로 하는 일**
   - 이벤트의 서명과 중복을 확인하고 맡을 봇에 전달
-  - 봇마다 동시 실행 수, 하루 실행 수, 토큰의 상한 적용. 비용 상한 연결은 만드는 중
+  - 봇마다 동시 실행 수, 하루 실행 수, 토큰, 비용의 상한 적용
   - 중간에 끊긴 실행을 Temporal이 이어서 처리
 - **달라지는 점**
   - 새 봇은 정의와 고유한 판단만 만들면 됨
   - 비용 상한과 기록 방식을 한곳에서 바꿈
-- **남은 일:** 봇의 제안을 승인으로 넘기는 연결을 만드는 중
+- **남은 일:** 제안을 내고 승인 카드를 올리는 연결까지 가짜 Slack과 온톨로지로 확인함. 실제 Slack 앱과 모델 연결, 이미지 발행이 남음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/runtime.svg#gh-light-mode-only"><img alt="bot-runtime 내부" src="README-diagrams/runtime.svg"></a><a href="README-diagrams/runtime.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-runtime 내부" src="README-diagrams/runtime.dark.svg"></a>
@@ -775,7 +780,7 @@ node onto "ontology" "제안 접수" icon=graph col=a row=r3
 node appr "bot-approval" "승인 처리" icon=approve col=a row=r2
 node disp "3. 디스패처" "맡을 봇 고르기" icon=pipeline col=c row=r2
 node pub "6. 게시기" "원래 자리로만" icon=screen col=b row=r4
-node worker "5. 공용 워커" "실행 수와 토큰 상한" icon=server col=b row=r3
+node worker "5. 공용 워커" "실행 수와 비용 상한" icon=server col=b row=r3
 node queue "4. 작업 큐" "Temporal" icon=topic col=c row=r3
 node rec "bot-record" "실행 기록" icon=metrics col=a row=r4
 node def "봇 정의" "권한, 도구, 상한" icon=contract col=b row=r2
@@ -793,7 +798,7 @@ worker -> onto "제안" k=ctrl
 onto -> appr k=ctrl
 legend line data "흐름"
 legend line rule "참고"
-legend line ctrl "만드는 중"
+legend line ctrl "운영 전"
 ```
 
 </details>
@@ -801,7 +806,7 @@ legend line ctrl "만드는 중"
 
 ### bot-approval
 
-[저장소](https://github.com/ai-workkit/bot-approval) · 봇이 제안한 일을 사람이 승인했는지 확인하고 서명하는 관문
+[저장소](https://github.com/ai-workkit/bot-approval) · 봇이 제안한 일을 사람이 승인했는지 확인하고 서명하는 저장소
 
 - **불편했던 일**
   - 봇에 권한을 주면 사고가 걱정되고 권한을 빼면 사람이 모든 일을 직접 해야 함
@@ -814,7 +819,7 @@ legend line ctrl "만드는 중"
 - **달라지는 점**
   - 사람은 내용을 보고 버튼만 누름
   - 승인 기록이 서명된 문서로 남아 나중에 확인 가능
-- **남은 일:** 제안 접수 연결, bot-guard로 승인 문서 전달, 승인 카드 전송, 결과 알림을 만드는 중
+- **남은 일:** 승인 문서를 bot-guard에 자동으로 넘기기, 실행 결과 알림, 이미지 발행
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/approval.svg#gh-light-mode-only"><img alt="bot-approval 내부" src="README-diagrams/approval.svg"></a><a href="README-diagrams/approval.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-approval 내부" src="README-diagrams/approval.dark.svg"></a>
@@ -843,7 +848,7 @@ rule -> sign "조건 충족"
 sign -> guard "승인 문서" k=ctrl
 legend line data "흐름"
 legend line rule "확인"
-legend line ctrl "만드는 중"
+legend line ctrl "운영 전"
 ```
 
 </details>
@@ -864,7 +869,7 @@ legend line ctrl "만드는 중"
 - **달라지는 점**
   - 토큰 관리와 보안 검토를 저장소 하나에 모음
   - 새 봇을 더해도 변경 권한은 늘지 않음
-- **남은 일:** 승인 문서 전달과 실행 기록 전송은 만드는 중. IP 차단은 적용 여부를 다시 읽는 기능이 없어 꺼 둠
+- **남은 일:** 승인 문서는 아직 명령에 파일로 넘겨야 함. IP 차단은 차단 목록 파일까지 확인했고 실제 게이트웨이는 정하지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/guard.svg#gh-light-mode-only"><img alt="bot-guard 내부" src="README-diagrams/guard.svg"></a><a href="README-diagrams/guard.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-guard 내부" src="README-diagrams/guard.dark.svg"></a>
@@ -882,7 +887,7 @@ node ext "바깥 시스템" "GitHub, 경보, 설정 저장소" icon=org col=c ro
 node rec "bot-record" "실행 결과" icon=metrics col=c row=r2
 node agent "에이전트" "토큰 없음" icon=lucide:bot col=a row=r3
 node box "샌드박스" "폴더와 네트워크 제한" icon=approve col=b row=r3
-node proxy "읽기 프록시" "허용한 GitHub 조회만" icon=gateway col=b row=r4
+node proxy "읽기 프록시" "허용한 조회만" icon=gateway col=b row=r4
 zone g "bot-guard" kind=ours : exec box proxy
 onto -> exec
 doc -> exec k=ctrl
@@ -893,7 +898,7 @@ box -> proxy "읽기" k=rule
 proxy -> ext "조회" k=rule
 legend line data "흐름"
 legend line rule "읽기"
-legend line ctrl "만드는 중"
+legend line ctrl "운영 전"
 ```
 
 </details>
@@ -914,7 +919,7 @@ legend line ctrl "만드는 중"
 - **달라지는 점**
   - 서로 다른 봇을 같은 기준으로 비교
   - 잘 맞는 봇에 일을 더 맡기고 틀리는 봇은 고칠 근거가 생김
-- **남은 일:** 호출 기록 연동, 날마다 대조, 다시 채점 실행은 만드는 중. 사람의 결과가 쌓인 운영 기록은 아직 없음
+- **남은 일:** 대조 명령은 있고 날마다 자동으로 돌리는 구성은 없음. 사람의 결과가 쌓인 운영 기록도 아직 없음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/record.svg#gh-light-mode-only"><img alt="bot-record 내부" src="README-diagrams/record.svg"></a><a href="README-diagrams/record.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-record 내부" src="README-diagrams/record.dark.svg"></a>
@@ -929,11 +934,11 @@ node bots "bot-runtime" "bot-approval도 전송" icon=server col=a row=r1
 node schema "공통 형식" "실행, 제안, 판정" icon=contract col=b row=r1
 node otel "기록 내보내기" "OpenTelemetry" icon=pipeline col=c row=r1
 node sf "software-factory" "저널 변환" icon=file col=a row=r2
-node call "호출 기록" "불린 횟수" icon=file col=b row=r2 st=plan
+node call "호출 기록" "bot-runtime이 만듦" icon=file col=b row=r2
 node recon "일일 대조" "빠진 기록 찾기" icon=quality col=b row=r3
 node lf "Langfuse" "기록 저장, 따로 설치" icon=storage col=c row=r3
 node score "다시 채점" "판정 함수" icon=metrics col=b row=r4
-node result "사람의 결과" "병합, 되돌림, 채택" icon=person col=a row=r4 st=plan
+node result "사람의 결과" "병합, 되돌림, 채택" icon=person col=a row=r4
 zone r "bot-record" kind=ours : schema otel lf call recon score
 bots -> schema "실행"
 sf -> schema
@@ -944,8 +949,7 @@ lf -> recon k=ctrl
 result -> score k=ctrl
 lf -> score "봇의 판정" k=ctrl
 legend line data "흐름"
-legend line ctrl "만드는 중"
-legend st plan "만드는 중"
+legend line ctrl "운영 전"
 ```
 
 </details>
@@ -966,7 +970,7 @@ legend st plan "만드는 중"
 - **달라지는 점**
   - 개인 맥에서 확인한 구성을 서버에서도 그대로 씀
   - 장애가 나면 정해 둔 복구 절차를 따름
-- **남은 일:** 봇 서비스는 아직 배포 대상에 없음. Argo CD로 실제 클러스터에 적용하는 확인은 남아 있음
+- **남은 일:** 봇 서비스의 차트는 bot-runtime과 bot-approval에 있고 이 저장소의 배포 대상에는 아직 없음. Argo CD로 실제 클러스터에 적용하는 확인은 남아 있음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/deploy.svg#gh-light-mode-only"><img alt="bot-deploy 내부" src="README-diagrams/deploy.svg"></a><a href="README-diagrams/deploy.dark.svg#gh-dark-mode-only" style="display:none"><img alt="bot-deploy 내부" src="README-diagrams/deploy.dark.svg"></a>
