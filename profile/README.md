@@ -169,7 +169,7 @@ legend line rule "읽기"
 |---|---|---|
 | [jangseung](#jangseung) | TypeScript, Rust | Node.js, axum, napi-rs, xterm headless, Docker, Chromium(CDP) |
 | [kkaebi](#kkaebi) | Rust | winit, wgpu, alacritty_terminal, portable-pty, swash |
-| [ask-teammate](#ask-teammate) | Rust | git 명령, serde, regex, Claude Code |
+| [ask-teammate](#ask-teammate) | Rust | git 명령, serde, SQLite, HPKE, Claude Code |
 | [software-factory](#software-factory) | Go, Rust | SQLite, Docker, axum, MCP, Claude Code, Codex CLI |
 | [ontology](#ontology) | Go | PostgreSQL, Temporal, OpenTelemetry, S3 Object Lock, JSON Schema |
 | [llm-wiki](#llm-wiki) | Python | Markdown, SQLite FTS5, git, GitHub CLI |
@@ -191,7 +191,7 @@ legend line rule "읽기"
 | 묶음 | 저장소 | 상태 |
 |---|---|---|
 | 직접 쓰는 도구 | [jangseung](#jangseung), [kkaebi](#kkaebi) | 설치해서 쓸 수 있음. 1.0 전. 2027-01-01 기준 jangseung 0.7.0, kkaebi 0.142.0 |
-| 동료에게 묻기 | [ask-teammate](#ask-teammate) | 개발 중. 내 저장소와 내 기록으로 답하는 명령까지 쓸 수 있음 |
+| 동료에게 묻기 | [ask-teammate](#ask-teammate) | 개발 중. 내 저장소와 기록으로 답하는 명령과 동료에게 묻는 명령, 중계 서버의 첫 판이 있음 |
 | 일감에서 PR까지 | [software-factory](#software-factory), [ontology](#ontology), [llm-wiki](#llm-wiki) | 명령줄 도구로 쓸 수 있음 |
 | 같은 줄을 고치는 동료 알림 | [overlap-check](https://github.com/ai-workkit/overlap-check) | 쓸 수 있는 코드 없음. 도움이 되는지 공개 저장소로 재는 중 |
 | 데이터 파이프라인 | [data-check](#data-check), [incident-check](#incident-check) | 명령줄 도구로 쓸 수 있음. 첫 판 |
@@ -306,11 +306,12 @@ legend line data "흐름"
   - 질문의 낱말로 저장소를 찾고 관련 줄만 AI에게 보내 답을 받음
   - 원하면 이 저장소에서 나눈 내 Claude Code와 Codex 대화도 찾음
   - 답마다 근거 파일과 줄을 붙이고 저장소에 없는 근거를 댄 문장은 뺌
-  - 근거가 그 뒤 바뀌었는지 AI 없이 git 이력으로 판정
+  - 근거가 그 뒤 바뀌었는지 AI 없이 git 이력으로 판정. 남겨 둔 지난 답도 다시 찾을 때마다 판정
+  - 저장소에 답이 없으면 질문을 암호화해 동료에게 보냄. 동료의 AI가 쓴 초안은 동료가 확인해야 나감
 - **달라지는 점**
   - 코드에 답이 있는 질문은 동료를 부르기 전에 풀 수 있음
   - 비밀값과 이메일, 전화번호를 가린 뒤 AI에게 보냄. 가림이 놓치는 모양은 문서에 적어 둠
-- **남은 일:** 동료의 AI에게 묻기, 서버와 로그인, 같은 코드를 고칠 때의 알림은 아직 없음. 실제 팀에서 써 보지 않음
+- **남은 일:** 회사 계정 로그인과 같은 코드를 고칠 때의 알림은 아직 없음. 중계 서버는 외부 보안 검토를 받지 않음. 실제 팀에서 써 보지 않음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/askteammate.svg#gh-light-mode-only"><img alt="ask-teammate 내부" src="README-diagrams/askteammate.svg"></a><a href="README-diagrams/askteammate.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ask-teammate 내부" src="README-diagrams/askteammate.dark.svg"></a>
@@ -363,7 +364,7 @@ legend line data "흐름"
 - **달라지는 점**
   - 사람의 일이 일감 쓰기와 PR 검토로 줄어듦
   - 실패한 시도도 이유가 남아 다음 지시를 고칠 근거가 됨
-- **남은 일:** Rust 버전은 프로젝트를 하나씩 넘겨 쓸 수 있고 기본은 아직 Go. 겹친 줄 확인은 Rust 버전에만 있음
+- **남은 일:** Rust 버전은 프로젝트를 하나씩 넘겨 쓸 수 있고 기본은 아직 Go. 겹친 줄 확인, 여러 일감의 계획 파일, 현황 페이지는 Rust 버전에만 있음
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/factory.svg#gh-light-mode-only"><img alt="software-factory 내부" src="README-diagrams/factory.svg"></a><a href="README-diagrams/factory.dark.svg#gh-dark-mode-only" style="display:none"><img alt="software-factory 내부" src="README-diagrams/factory.dark.svg"></a>
@@ -563,6 +564,7 @@ legend line data "흐름"
   - AI에게 알림과 증거만 주고 원인, 근거, 조치를 받음
   - 정답과 맞는지, 근거로 댄 증거를 실제로 읽었는지 규칙 코드로 채점
   - 규칙을 바꾸기 전후의 정답과 위험한 조치를 비교해 나빠졌는지 판정. 종료 코드로 CI에서 막을 수 있음
+  - 원하면 전후의 비용, 시간, 토큰, 읽은 증거 수도 나란히 보임
 - **달라지는 점**
   - 장애 환경을 다시 띄우지 않고 같은 문제를 여러 번 풀게 할 수 있음
   - 서두르게 하는 규칙을 일부러 더해 재 보니 Haiku 5.5의 근거 있는 정답이 25번 중 25번에서 14번으로 줄어듦
@@ -610,15 +612,16 @@ legend line data "흐름"
 - **불편했던 일**
   - AI 리뷰는 틀린 지적과 같은 말의 반복이 섞여 사람이 다시 걸러야 함
   - 지적이 실제로 도움이 됐는지 확인할 기록이 없음
-- **쓰는 곳:** PR을 열었을 때. 리뷰 프롬프트나 모델을 바꾸기 전에 비교할 때
+- **쓰는 곳:** PR을 열었을 때. push하기 전에 내 커밋을 볼 때. 리뷰 프롬프트나 모델을 바꾸기 전에 비교할 때
 - **자동으로 하는 일**
   - 한 모델이 문제를 찾고 다른 모델이 근거 줄과 반례를 확인
   - 규칙 코드가 파일 내용과 테스트 기록을 대조해 등급을 정함
+  - push하기 전의 내 커밋은 모델 키 없이 쓰던 코딩 에이전트로 리뷰
   - 병합 14일, 30일, 90일 뒤 revert와 후속 수정을 보고 다시 채점
 - **달라지는 점**
   - PR 작성자는 근거가 확인된 지적만 읽음. PR 댓글 게시는 설정으로 켬
   - 프롬프트와 모델 교체를 정답 PR 세트의 결과로 정함
-- **남은 일:** 실제 모델 연결 전. 다시 채점할 기록은 매주 자동으로 모으고 지적이 맞았는지는 사람이 확인
+- **남은 일:** PR 리뷰는 실제 모델 연결 전. 다시 채점할 기록은 매주 자동으로 모으고 지적이 맞았는지는 사람이 확인
 
 <!-- archdeck:figure -->
 <a href="README-diagrams/review.svg#gh-light-mode-only"><img alt="review-bot 내부" src="README-diagrams/review.svg"></a><a href="README-diagrams/review.dark.svg#gh-dark-mode-only" style="display:none"><img alt="review-bot 내부" src="README-diagrams/review.dark.svg"></a>
@@ -662,7 +665,7 @@ legend st plan "계획"
 - **쓰는 곳:** 새 버전을 올린 직후. 운영으로 승격하기 전
 - **자동으로 하는 일**
   - 사람이 정한 기대값을 새 버전에 실행
-  - 같은 요청을 기존 버전 둘과 새 버전에 보내 새 버전에서만 달라진 응답과 빠진 로그를 찾음
+  - 같은 요청을 기존 버전 둘과 새 버전에 보내 새 버전에서만 달라진 응답과 빠진 로그를 찾음. 비교할 응답 헤더는 요청 파일에서 고름
   - 새 버전이 쓴 데이터를 옛 버전이 읽을 수 있는지 버리는 DB에서 확인
   - 두 버전 사이에 병합된 PR로 배포 노트 작성
 - **달라지는 점**
@@ -715,6 +718,7 @@ legend st plan "계획"
 - **자동으로 하는 일**
   - 기획 문서로 테스트 초안을 만들고 근거가 없는 내용은 따로 표시
   - 화면 결과를 서버 기록과 대조해 통과, 실패, 판정 불가로 나눔
+  - 원하면 통과한 테스트에서도 화면의 JavaScript 오류를 찾아 「확인 필요」로 표시
   - 깨진 테스트의 버튼 찾는 방법을 고쳐 제안. 기대값 변경은 실패로 처리
 - **달라지는 점**
   - 사람은 초안 승인과 실패 확인에 시간을 씀
@@ -1030,6 +1034,7 @@ legend line ctrl "운영 전"
 - **자동으로 하는 일**
   - 실행, 제안, 판정을 공통 형식으로 저장
   - 봇을 부른 수와 기록된 수를 날마다 대조
+  - 봇마다 주간 실행 수, 토큰, 비용을 더하는 명령
   - 병합, revert, 채택 결과로 봇의 판정을 다시 채점
 - **달라지는 점**
   - 서로 다른 봇을 같은 기준으로 비교
